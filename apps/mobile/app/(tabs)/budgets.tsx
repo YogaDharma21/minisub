@@ -17,11 +17,13 @@ import {
   Trash2,
 } from "lucide-react-native"
 import { DynamicIcon } from "@/components/dynamic-icon"
+import { SinkingFundsAllocator } from "@/components/sinking-funds-allocator"
 import { Label, Numeral, Surface } from "@/components/ui/surface"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert } from "@/hooks/use-alert"
 import { convertCurrency, formatCurrencyAmount } from "@/lib/currency"
+import { calculateSinkingFunds } from "@/lib/sinking-funds"
 import {
   financeCategoryMeta,
   currentMonthKey,
@@ -80,6 +82,11 @@ export default function BudgetsScreen() {
     const spent = rows.reduce((s, r) => s + r.spent, 0)
     return { cap, spent, pct: cap > 0 ? Math.round((spent / cap) * 100) : 0 }
   }, [rows])
+
+  const sinkingFunds = useMemo(
+    () => calculateSinkingFunds(subscriptions, month, primaryCurrency, rates),
+    [subscriptions, month, primaryCurrency, rates]
+  )
 
   const handleDelete = async (id: string) => {
     try {
@@ -278,6 +285,13 @@ export default function BudgetsScreen() {
             )
           })
         )}
+
+        <SinkingFundsAllocator
+          items={sinkingFunds.items}
+          totals={sinkingFunds.totals}
+          primaryCurrency={primaryCurrency}
+          isLoading={subscriptions === undefined}
+        />
       </ScrollView>
     </SafeAreaView>
   )

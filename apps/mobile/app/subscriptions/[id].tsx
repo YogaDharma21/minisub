@@ -47,6 +47,11 @@ import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert } from "@/hooks/use-alert"
 import { SubscriptionDetailSkeleton } from "@/components/subscription-detail-skeleton"
 import { RecordPaymentSheet } from "@/components/record-payment-sheet"
+import {
+  RecordReimbursementSheet,
+  type ReimbursementMember,
+} from "@/components/record-reimbursement-sheet"
+import { setSplitMemberPaid } from "@/lib/reimbursement"
 
 export default function SubscriptionDetailPage() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -59,6 +64,8 @@ export default function SubscriptionDetailPage() {
   const [editing, setEditing] = useState(false)
   const [iconPickerOpen, setIconPickerOpen] = useState(false)
   const [recordPaymentSheetVisible, setRecordPaymentSheetVisible] = useState(false)
+  const [reimbursementMember, setReimbursementMember] =
+    useState<ReimbursementMember | null>(null)
   const [uploadingReceipt, setUploadingReceipt] = useState(false)
   const [cancelUrlModalOpen, setCancelUrlModalOpen] = useState(false)
   const [tempCancelUrl, setTempCancelUrl] = useState("")
@@ -383,17 +390,28 @@ export default function SubscriptionDetailPage() {
 
   const handleToggleMemberPaid = async (memberIndex: number) => {
     if (!sub || !id || !sub.splitMembers) return
-    const updated = sub.splitMembers.map((m, i) =>
-      i === memberIndex ? { ...m, isPaid: !m.isPaid } : m
-    )
-    try {
-      await updateMutation({
-        id: id as Id<"subscriptions">,
-        splitMembers: updated,
-      })
-    } catch {
-      showToast("Failed to update member status", "error")
+    const member = sub.splitMembers[memberIndex]
+    if (!member) return
+
+    if (member.isPaid) {
+      const updated = setSplitMemberPaid(sub.splitMembers, memberIndex, false)
+      try {
+        await updateMutation({
+          id: id as Id<"subscriptions">,
+          splitMembers: updated,
+        })
+        showToast(`Marked ${member.name} as unpaid`, "info")
+      } catch {
+        showToast("Failed to update member status", "error")
+      }
+      return
     }
+
+    setReimbursementMember({
+      index: memberIndex,
+      name: member.name,
+      shareAmount: member.shareAmount,
+    })
   }
 
   const handleShareSplitReminder = async (member: { name: string; shareAmount: number }) => {
@@ -1593,6 +1611,26 @@ export default function SubscriptionDetailPage() {
                 icon: sub.icon,
                 color: sub.color,
                 nextBilling: sub.nextBilling,
+              }
+            : null
+        }
+        rates={rates}
+      />
+
+      <RecordReimbursementSheet
+        visible={Boolean(reimbursementMember)}
+        onClose={() => setReimbursementMember(null)}
+        member={reimbursementMember}
+        subscription={
+          sub
+            ? {
+                _id: sub._id,
+                name: sub.name,
+                currency: sub.currency,
+                icon: sub.icon,
+                color: sub.color,
+                accountId: sub.accountId,
+                splitMembers: sub.splitMembers,
               }
             : null
         }

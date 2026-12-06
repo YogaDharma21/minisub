@@ -35,6 +35,7 @@ import {
   X,
   History,
   TrendingUp,
+  Compass,
 } from "lucide-react-native"
 import { DynamicIcon } from "@/components/dynamic-icon"
 import { Input } from "@/components/ui/input"
@@ -54,6 +55,7 @@ import {
 } from "@/components/record-reimbursement-sheet"
 import { setSplitMemberPaid } from "@/lib/reimbursement"
 import { calculatePriceHike } from "@/lib/price-hike"
+import { CancellationGuideModal } from "@/components/cancellation-guide-modal"
 
 export default function SubscriptionDetailPage() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -72,6 +74,7 @@ export default function SubscriptionDetailPage() {
   const [cancelUrlModalOpen, setCancelUrlModalOpen] = useState(false)
   const [tempCancelUrl, setTempCancelUrl] = useState("")
   const [savingCancelUrl, setSavingCancelUrl] = useState(false)
+  const [cancellationGuideOpen, setCancellationGuideOpen] = useState(false)
 
   const sub = useQuery(
     api.subscriptions.get,
@@ -1002,6 +1005,22 @@ export default function SubscriptionDetailPage() {
                     </TouchableOpacity>
                   </View>
                 </View>
+                <View style={{ height: 1, backgroundColor: colors.border }} />
+
+                {/* Cancellation Guide */}
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 }}>
+                  <Text style={{ fontSize: 13, color: colors.mutedText }}>
+                    Cancellation Guide
+                  </Text>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onPress={() => setCancellationGuideOpen(true)}
+                    icon={<Compass size={13} color={colors.text} />}
+                  >
+                    How to Cancel
+                  </Button>
+                </View>
               </View>
             </View>
 
@@ -1707,6 +1726,13 @@ export default function SubscriptionDetailPage() {
             : null
         }
         rates={rates}
+      />
+
+      <CancellationGuideModal
+        visible={cancellationGuideOpen}
+        onClose={() => setCancellationGuideOpen(false)}
+        subscriptionName={sub.name}
+        customCancelUrl={sub.cancelUrl}
       />
     </SafeAreaView>
   )

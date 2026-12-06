@@ -1,4 +1,4 @@
-import React, { useMemo } from "react"
+import React, { useMemo, useState } from "react"
 import {
   View,
   Text,
@@ -15,7 +15,9 @@ import {
   Pencil,
   Trash2,
   Archive,
+  Scale,
 } from "lucide-react-native"
+import { ReconcileAccountSheet } from "@/components/reconcile-account-sheet"
 import { DynamicIcon } from "@/components/dynamic-icon"
 import { Label, Numeral, Surface } from "@/components/ui/surface"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
@@ -43,6 +45,7 @@ export default function AccountsScreen() {
   const { colors } = useThemeColor()
   const { isSignedIn } = useAuth()
   const { showAlert, showToast, showAddAccount } = useAlert()
+  const [reconciling, setReconciling] = useState<AccountDoc | null>(null)
 
   const accounts = useQuery(
     api.accounts.list,
@@ -241,7 +244,16 @@ export default function AccountsScreen() {
           </View>
         ) : null}
 
-        <View style={{ flexDirection: "row", gap: 4 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          {!a.isArchived ? (
+            <TouchableOpacity
+              onPress={() => setReconciling(a)}
+              accessibilityLabel="Reconcile account"
+              style={{ padding: 6 }}
+            >
+              <Scale size={14} color={colors.mutedText} />
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity onPress={() => showAddAccount(a)} style={{ padding: 6 }}>
             <Pencil size={14} color={colors.mutedText} />
           </TouchableOpacity>
@@ -319,6 +331,11 @@ export default function AccountsScreen() {
           </>
         )}
       </ScrollView>
+      <ReconcileAccountSheet
+        visible={!!reconciling}
+        onClose={() => setReconciling(null)}
+        account={reconciling}
+      />
     </SafeAreaView>
   )
 }

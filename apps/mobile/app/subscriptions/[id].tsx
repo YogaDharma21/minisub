@@ -34,6 +34,7 @@ import {
   MessageSquare,
   X,
   History,
+  TrendingUp,
 } from "lucide-react-native"
 import { DynamicIcon } from "@/components/dynamic-icon"
 import { Input } from "@/components/ui/input"
@@ -52,6 +53,7 @@ import {
   type ReimbursementMember,
 } from "@/components/record-reimbursement-sheet"
 import { setSplitMemberPaid } from "@/lib/reimbursement"
+import { calculatePriceHike } from "@/lib/price-hike"
 
 export default function SubscriptionDetailPage() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -441,6 +443,7 @@ export default function SubscriptionDetailPage() {
   const isTrial = !!sub.isTrial
   const isShared = !!sub.isShared
   const matchedPaymentMethod = paymentMethods?.find((pm) => pm._id === sub.paymentMethodId)
+  const { hasPriceHike, priceHikeDiff } = calculatePriceHike(sub)
 
   // Trial Days Left
   let trialDaysLeft: number | null = null
@@ -635,6 +638,24 @@ export default function SubscriptionDetailPage() {
                 >
                   <Text style={{ fontSize: 9, fontWeight: "500", letterSpacing: 0.8, color: colors.blue }}>
                     SPLIT {sub.totalMembers ? `(1/${sub.totalMembers})` : ""}
+                  </Text>
+                </View>
+              )}
+
+              {/* Price hike badge */}
+              {hasPriceHike && (
+                <View
+                  style={{
+                    backgroundColor: colors.amberBackground,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 999,
+                  }}
+                >
+                  <Text style={{ fontSize: 9, fontWeight: "500", letterSpacing: 0.8, color: colors.amber, fontVariant: ["tabular-nums"] }}>
+                    +{priceHikeDiff}% PRICE HIKE
                   </Text>
                 </View>
               )}
@@ -1066,6 +1087,57 @@ export default function SubscriptionDetailPage() {
                           Reminder
                         </Text>
                       </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {/* PRICE HISTORY & INFLATION LOG Section Card */}
+            {sub.priceHistory && sub.priceHistory.length > 0 && (
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 20,
+                  padding: 16,
+                  gap: 12,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
+                    <TrendingUp size={14} color={colors.text} />
+                    <Text style={{ fontSize: 11, fontWeight: "500", color: colors.text, textTransform: "uppercase", letterSpacing: 0.8 }}>
+                      PRICE HISTORY & INFLATION LOG
+                    </Text>
+                  </View>
+                  {hasPriceHike && (
+                    <Text style={{ fontSize: 11, fontWeight: "500", color: colors.amber, fontVariant: ["tabular-nums"] }}>
+                      +{priceHikeDiff}% overall increase
+                    </Text>
+                  )}
+                </View>
+
+                <View style={{ gap: 8 }}>
+                  {sub.priceHistory.map((ph, idx) => (
+                    <View
+                      key={`${ph.changedAt}-${idx}`}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        paddingVertical: 6,
+                        borderBottomWidth: idx === sub.priceHistory!.length - 1 ? 0 : 1,
+                        borderBottomColor: colors.border,
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, color: colors.mutedText, fontVariant: ["tabular-nums"] }}>
+                        {format(new Date(ph.changedAt), "MMM d, yyyy")}
+                      </Text>
+                      <Text style={{ fontSize: 12, fontWeight: "600", color: colors.text, fontVariant: ["tabular-nums"] }}>
+                        {getSymbol(ph.currency)}{ph.price} ({ph.currency})
+                      </Text>
                     </View>
                   ))}
                 </View>

@@ -34,6 +34,8 @@ import {
   MessageSquare,
   X,
   History,
+  TrendingUp,
+  Compass,
 } from "lucide-react-native"
 import { DynamicIcon } from "@/components/dynamic-icon"
 import { Input } from "@/components/ui/input"
@@ -47,6 +49,13 @@ import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert } from "@/hooks/use-alert"
 import { SubscriptionDetailSkeleton } from "@/components/subscription-detail-skeleton"
 import { RecordPaymentSheet } from "@/components/record-payment-sheet"
+import {
+  RecordReimbursementSheet,
+  type ReimbursementMember,
+} from "@/components/record-reimbursement-sheet"
+import { setSplitMemberPaid } from "@/lib/reimbursement"
+import { calculatePriceHike } from "@/lib/price-hike"
+import { CancellationGuideModal } from "@/components/cancellation-guide-modal"
 
 export default function SubscriptionDetailPage() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -59,10 +68,13 @@ export default function SubscriptionDetailPage() {
   const [editing, setEditing] = useState(false)
   const [iconPickerOpen, setIconPickerOpen] = useState(false)
   const [recordPaymentSheetVisible, setRecordPaymentSheetVisible] = useState(false)
+  const [reimbursementMember, setReimbursementMember] =
+    useState<ReimbursementMember | null>(null)
   const [uploadingReceipt, setUploadingReceipt] = useState(false)
   const [cancelUrlModalOpen, setCancelUrlModalOpen] = useState(false)
   const [tempCancelUrl, setTempCancelUrl] = useState("")
   const [savingCancelUrl, setSavingCancelUrl] = useState(false)
+  const [cancellationGuideOpen, setCancellationGuideOpen] = useState(false)
 
   const sub = useQuery(
     api.subscriptions.get,
@@ -383,17 +395,28 @@ export default function SubscriptionDetailPage() {
 
   const handleToggleMemberPaid = async (memberIndex: number) => {
     if (!sub || !id || !sub.splitMembers) return
-    const updated = sub.splitMembers.map((m, i) =>
-      i === memberIndex ? { ...m, isPaid: !m.isPaid } : m
-    )
-    try {
-      await updateMutation({
-        id: id as Id<"subscriptions">,
-        splitMembers: updated,
-      })
-    } catch {
-      showToast("Failed to update member status", "error")
+    const member = sub.splitMembers[memberIndex]
+    if (!member) return
+
+    if (member.isPaid) {
+      const updated = setSplitMemberPaid(sub.splitMembers, memberIndex, false)
+      try {
+        await updateMutation({
+          id: id as Id<"subscriptions">,
+          splitMembers: updated,
+        })
+        showToast(`Marked ${member.name} as unpaid`, "info")
+      } catch {
+        showToast("Failed to update member status", "error")
+      }
+      return
     }
+
+    setReimbursementMember({
+      index: memberIndex,
+      name: member.name,
+      shareAmount: member.shareAmount,
+    })
   }
 
   const handleShareSplitReminder = async (member: { name: string; shareAmount: number }) => {
@@ -423,6 +446,7 @@ export default function SubscriptionDetailPage() {
   const isTrial = !!sub.isTrial
   const isShared = !!sub.isShared
   const matchedPaymentMethod = paymentMethods?.find((pm) => pm._id === sub.paymentMethodId)
+  const { hasPriceHike, priceHikeDiff } = calculatePriceHike(sub)
 
   // Trial Days Left
   let trialDaysLeft: number | null = null
@@ -617,6 +641,24 @@ export default function SubscriptionDetailPage() {
                 >
                   <Text style={{ fontSize: 9, fontWeight: "500", letterSpacing: 0.8, color: colors.blue }}>
                     SPLIT {sub.totalMembers ? `(1/${sub.totalMembers})` : ""}
+                  </Text>
+                </View>
+              )}
+
+              {/* Price hike badge */}
+              {hasPriceHike && (
+                <View
+                  style={{
+                    backgroundColor: colors.amberBackground,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 999,
+                  }}
+                >
+                  <Text style={{ fontSize: 9, fontWeight: "500", letterSpacing: 0.8, color: colors.amber, fontVariant: ["tabular-nums"] }}>
+                    +{priceHikeDiff}% PRICE HIKE
                   </Text>
                 </View>
               )}
@@ -963,6 +1005,22 @@ export default function SubscriptionDetailPage() {
                     </TouchableOpacity>
                   </View>
                 </View>
+                <View style={{ height: 1, backgroundColor: colors.border }} />
+
+                {/* Cancellation Guide */}
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 }}>
+                  <Text style={{ fontSize: 13, color: colors.mutedText }}>
+                    Cancellation Guide
+                  </Text>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onPress={() => setCancellationGuideOpen(true)}
+                    icon={<Compass size={13} color={colors.text} />}
+                  >
+                    How to Cancel
+                  </Button>
+                </View>
               </View>
             </View>
 
@@ -1048,6 +1106,57 @@ export default function SubscriptionDetailPage() {
                           Reminder
                         </Text>
                       </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {/* PRICE HISTORY & INFLATION LOG Section Card */}
+            {sub.priceHistory && sub.priceHistory.length > 0 && (
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 20,
+                  padding: 16,
+                  gap: 12,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
+                    <TrendingUp size={14} color={colors.text} />
+                    <Text style={{ fontSize: 11, fontWeight: "500", color: colors.text, textTransform: "uppercase", letterSpacing: 0.8 }}>
+                      PRICE HISTORY & INFLATION LOG
+                    </Text>
+                  </View>
+                  {hasPriceHike && (
+                    <Text style={{ fontSize: 11, fontWeight: "500", color: colors.amber, fontVariant: ["tabular-nums"] }}>
+                      +{priceHikeDiff}% overall increase
+                    </Text>
+                  )}
+                </View>
+
+                <View style={{ gap: 8 }}>
+                  {sub.priceHistory.map((ph, idx) => (
+                    <View
+                      key={`${ph.changedAt}-${idx}`}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        paddingVertical: 6,
+                        borderBottomWidth: idx === sub.priceHistory!.length - 1 ? 0 : 1,
+                        borderBottomColor: colors.border,
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, color: colors.mutedText, fontVariant: ["tabular-nums"] }}>
+                        {format(new Date(ph.changedAt), "MMM d, yyyy")}
+                      </Text>
+                      <Text style={{ fontSize: 12, fontWeight: "600", color: colors.text, fontVariant: ["tabular-nums"] }}>
+                        {getSymbol(ph.currency)}{ph.price} ({ph.currency})
+                      </Text>
                     </View>
                   ))}
                 </View>
@@ -1597,6 +1706,33 @@ export default function SubscriptionDetailPage() {
             : null
         }
         rates={rates}
+      />
+
+      <RecordReimbursementSheet
+        visible={Boolean(reimbursementMember)}
+        onClose={() => setReimbursementMember(null)}
+        member={reimbursementMember}
+        subscription={
+          sub
+            ? {
+                _id: sub._id,
+                name: sub.name,
+                currency: sub.currency,
+                icon: sub.icon,
+                color: sub.color,
+                accountId: sub.accountId,
+                splitMembers: sub.splitMembers,
+              }
+            : null
+        }
+        rates={rates}
+      />
+
+      <CancellationGuideModal
+        visible={cancellationGuideOpen}
+        onClose={() => setCancellationGuideOpen(false)}
+        subscriptionName={sub.name}
+        customCancelUrl={sub.cancelUrl}
       />
     </SafeAreaView>
   )

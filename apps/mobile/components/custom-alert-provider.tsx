@@ -320,7 +320,7 @@ export function CustomAlertProvider({ children }: { children: ReactNode }) {
         </Modal>
       )}
 
-      {/* Custom About SubKeep Modal */}
+      {/* Custom About MiniSub Modal */}
       <Modal
         visible={aboutModalOpen}
         transparent={true}
@@ -389,7 +389,7 @@ export function CustomAlertProvider({ children }: { children: ReactNode }) {
             />
 
             <Text style={{ fontSize: 19, fontWeight: "900", color: colors.text }}>
-              SubKeep
+              MiniSub
             </Text>
 
             <View
@@ -459,7 +459,7 @@ export function CustomAlertProvider({ children }: { children: ReactNode }) {
             <View style={{ width: "100%", gap: 8 }}>
               <TouchableOpacity
                 activeOpacity={0.7}
-                onPress={() => Linking.openURL("https://github.com/YogaDharma21/subkeep")}
+                onPress={() => Linking.openURL("https://github.com/YogaDharma21/minisub")}
                 style={{
                   flexDirection: "row",
                   alignItems: "center",

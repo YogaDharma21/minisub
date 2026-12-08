@@ -691,7 +691,7 @@ export function CommandPalette({
           </div>
           <div className="flex items-center gap-1">
             <Sparkles className="size-3 text-primary" />
-            <span>SubKeep Command Palette</span>
+            <span>MiniSub Command Palette</span>
           </div>
         </div>
       </div>

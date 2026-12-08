@@ -34,10 +34,10 @@ importers:
       '@clerk/themes':
         specifier: ^2.4.57
         version: 2.4.57(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@subkeep/convex':
+      '@minisub/convex':
         specifier: workspace:*
         version: link:../../packages/convex
-      '@subkeep/ui':
+      '@minisub/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       class-variance-authority:
@@ -74,7 +74,7 @@ importers:
         specifier: ^3.6.0
         version: 3.7.0
     devDependencies:
-      '@subkeep/tsconfig':
+      '@minisub/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
       '@tailwindcss/vite':
@@ -116,15 +116,15 @@ importers:
       '@expo/metro-runtime':
         specifier: ~6.1.2
         version: 6.1.2(expo@54.0.38)(react-dom@19.1.0(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      '@minisub/convex':
+        specifier: workspace:*
+        version: link:../../packages/convex
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
         version: 2.2.0(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))
       '@react-navigation/native':
         specifier: ^7.1.8
         version: 7.5.1(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
-      '@subkeep/convex':
-        specifier: workspace:*
-        version: link:../../packages/convex
       convex:
         specifier: ^1.45.0
         version: 1.48.0(@clerk/clerk-react@5.61.3(react-dom@19.1.0(react@19.1.0))(react@19.1.0))(@clerk/react@6.18.1(react-dom@19.1.0(react@19.1.0))(react@19.1.0))(react@19.1.0)
@@ -240,10 +240,10 @@ importers:
       '@clerk/nextjs':
         specifier: ^7.5.20
         version: 7.9.20(next@16.2.6(@babel/core@7.29.7)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
-      '@subkeep/convex':
+      '@minisub/convex':
         specifier: workspace:*
         version: link:../../packages/convex
-      '@subkeep/ui':
+      '@minisub/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       class-variance-authority:
@@ -289,7 +289,7 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
     devDependencies:
-      '@subkeep/tsconfig':
+      '@minisub/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
       '@tailwindcss/postcss':
@@ -348,7 +348,7 @@ importers:
         specifier: ^1.42.3
         version: 1.48.0(@clerk/clerk-react@5.61.3(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@clerk/react@6.18.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
     devDependencies:
-      '@subkeep/tsconfig':
+      '@minisub/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       '@types/node':
@@ -369,7 +369,7 @@ importers:
         specifier: ^3.6.0
         version: 3.7.0
     devDependencies:
-      '@subkeep/tsconfig':
+      '@minisub/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       '@types/react':

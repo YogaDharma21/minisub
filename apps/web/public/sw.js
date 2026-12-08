@@ -11,10 +11,10 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {}
   } catch {
-    data = { title: "SubKeep Alert", body: event.data ? event.data.text() : "Upcoming subscription reminder" }
+    data = { title: "MiniSub Alert", body: event.data ? event.data.text() : "Upcoming subscription reminder" }
   }
 
-  const title = data.title || "SubKeep Alert"
+  const title = data.title || "MiniSub Alert"
   const options = {
     body: data.body || "You have an upcoming subscription billing or trial renewal.",
     icon: data.icon || "/icon-192.png",
@@ -22,7 +22,7 @@ self.addEventListener("push", (event) => {
     data: {
       url: data.url || "/",
     },
-    tag: data.tag || "subkeep-reminder",
+    tag: data.tag || "minisub-reminder",
     renotify: true,
   }
 

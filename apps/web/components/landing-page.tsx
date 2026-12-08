@@ -26,14 +26,14 @@ export function LandingPage() {
           <div className="flex items-center gap-2.5">
             <Image
               src="/app-icon.png"
-              alt="SubKeep"
+              alt="MiniSub"
               width={30}
               height={30}
               priority
               className="size-[30px] rounded-lg object-contain"
             />
             <span className="text-[13px] font-semibold uppercase tracking-[0.18em]">
-              SubKeep
+              MiniSub
             </span>
           </div>
         </header>
@@ -51,7 +51,7 @@ export function LandingPage() {
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <SignInButton mode="modal">
                 <Button className="h-11 cursor-pointer gap-2 rounded-full bg-[#f2f1ec] px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0a0a0b] transition-colors hover:bg-white">
-                  Open SubKeep
+                  Open MiniSub
                   <ArrowRight className="size-3.5" />
                 </Button>
               </SignInButton>

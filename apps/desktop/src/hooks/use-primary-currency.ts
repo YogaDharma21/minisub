@@ -9,8 +9,8 @@ import {
   setExchangeRatesCache,
 } from "@/lib/currency"
 
-const STORAGE_KEY = "subkeep_primary_currency"
-const CURRENCY_CHANGE_EVENT = "subkeep_currency_changed"
+const STORAGE_KEY = "minisub_primary_currency"
+const CURRENCY_CHANGE_EVENT = "minisub_currency_changed"
 
 export function usePrimaryCurrency() {
   const { isSignedIn } = useAuth()

@@ -110,7 +110,7 @@ export default function PreferencesModal() {
 
   const handleTestNotification = () => {
     showAlert({
-      title: "SubKeep Alert Preview",
+      title: "MiniSub Alert Preview",
       message: `Sample renewal alert: Payment of ${getSymbol(primaryCurrency)}14.99 is scheduled in ${reminderDays === 0 ? "today" : `${reminderDays} day(s)`}.`,
       icon: "info",
     })

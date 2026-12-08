@@ -59,7 +59,7 @@ export default function SettingsScreen() {
     try {
       const csvContent = exportSubscriptionsToCSV(subscriptions)
       const date = new Date().toISOString().split("T")[0]
-      const fileUri = `${FileSystem.cacheDirectory}subkeep-subscriptions-${date}.csv`
+      const fileUri = `${FileSystem.cacheDirectory}minisub-subscriptions-${date}.csv`
 
       await FileSystem.writeAsStringAsync(fileUri, csvContent, {
         encoding: FileSystem.EncodingType.UTF8,
@@ -106,7 +106,7 @@ export default function SettingsScreen() {
       }))
 
       const date = new Date().toISOString().split("T")[0]
-      const fileUri = `${FileSystem.cacheDirectory}subkeep-export-${date}.json`
+      const fileUri = `${FileSystem.cacheDirectory}minisub-export-${date}.json`
 
       await FileSystem.writeAsStringAsync(
         fileUri,
@@ -135,7 +135,7 @@ export default function SettingsScreen() {
     try {
       const csvContent = exportTransactionsToCSV(transactions as Record<string, unknown>[])
       const date = new Date().toISOString().split("T")[0]
-      const fileUri = `${FileSystem.cacheDirectory}subkeep-transactions-${date}.csv`
+      const fileUri = `${FileSystem.cacheDirectory}minisub-transactions-${date}.csv`
 
       await FileSystem.writeAsStringAsync(fileUri, csvContent, {
         encoding: FileSystem.EncodingType.UTF8,
@@ -217,7 +217,7 @@ export default function SettingsScreen() {
       }
 
       const date = new Date().toISOString().split("T")[0]
-      const fileUri = `${FileSystem.cacheDirectory}subkeep-backup-${date}.json`
+      const fileUri = `${FileSystem.cacheDirectory}minisub-backup-${date}.json`
 
       await FileSystem.writeAsStringAsync(
         fileUri,
@@ -263,7 +263,7 @@ export default function SettingsScreen() {
 
       showAlert({
         title: "Restore Subscriptions?",
-        message: `Found ${rows.length} subscriptions in CSV. This will import them to your SubKeep account.`,
+        message: `Found ${rows.length} subscriptions in CSV. This will import them to your MiniSub account.`,
         icon: "info",
         buttons: [
           { text: "Cancel", style: "cancel" },
@@ -621,7 +621,7 @@ export default function SettingsScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 13.5, fontWeight: "500", color: colors.text }}>Restore JSON Backup</Text>
-                <Text style={{ fontSize: 11, color: colors.mutedText, marginTop: 2 }}>Import from previous SubKeep JSON backup</Text>
+                <Text style={{ fontSize: 11, color: colors.mutedText, marginTop: 2 }}>Import from previous MiniSub JSON backup</Text>
               </View>
               <ChevronRight size={14} color={colors.subtleText} />
             </TouchableOpacity>
@@ -653,7 +653,7 @@ export default function SettingsScreen() {
             </View>
 
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13.5, fontWeight: "500", color: colors.text }}>About SubKeep</Text>
+              <Text style={{ fontSize: 13.5, fontWeight: "500", color: colors.text }}>About MiniSub</Text>
               <Text style={{ fontSize: 11, color: colors.mutedText, marginTop: 2 }}>Version 0.0.1</Text>
             </View>
 

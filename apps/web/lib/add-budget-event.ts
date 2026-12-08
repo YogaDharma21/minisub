@@ -1,4 +1,4 @@
-export const OPEN_ADD_BUDGET_EVENT = "subkeep_open_add_budget"
+export const OPEN_ADD_BUDGET_EVENT = "minisub_open_add_budget"
 
 export function openAddBudgetSheet() {
   if (typeof window !== "undefined") {

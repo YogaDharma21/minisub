@@ -37,7 +37,7 @@ export function AutoNotificationManager() {
     const todayStr = new Date().toISOString().split("T")[0]
 
     for (const item of reminders) {
-      const storageKey = `subkeep_notif_${item._id}_${item.nextBilling}_${todayStr}`
+      const storageKey = `minisub_notif_${item._id}_${item.nextBilling}_${todayStr}`
       if (localStorage.getItem(storageKey)) continue
 
       const isTrial = item.type === "trial"

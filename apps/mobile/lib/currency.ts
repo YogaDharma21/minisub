@@ -12,7 +12,7 @@ let lastFetchTime = 0
 
 export async function getStoredExchangeRates(): Promise<Record<string, number>> {
   try {
-    const cached = await AsyncStorage.getItem("subkeep_exchange_rates")
+    const cached = await AsyncStorage.getItem("minisub_exchange_rates")
     if (cached) {
       const parsed = JSON.parse(cached)
       if (parsed.rates) {
@@ -35,7 +35,7 @@ export async function setExchangeRatesCache(
   lastFetchTime = timestamp
   try {
     await AsyncStorage.setItem(
-      "subkeep_exchange_rates",
+      "minisub_exchange_rates",
       JSON.stringify({ rates: cachedRates, timestamp: lastFetchTime })
     )
   } catch {
@@ -46,7 +46,7 @@ export async function setExchangeRatesCache(
 
 export async function fetchExchangeRates(): Promise<Record<string, number>> {
   try {
-    const cached = await AsyncStorage.getItem("subkeep_exchange_rates")
+    const cached = await AsyncStorage.getItem("minisub_exchange_rates")
     if (cached) {
       const parsed = JSON.parse(cached)
       if (Date.now() - parsed.timestamp < 12 * 60 * 60 * 1000 && parsed.rates) {
@@ -67,7 +67,7 @@ export async function fetchExchangeRates(): Promise<Record<string, number>> {
         cachedRates = { ...fallbackRates, ...data.rates }
         lastFetchTime = Date.now()
         await AsyncStorage.setItem(
-          "subkeep_exchange_rates",
+          "minisub_exchange_rates",
           JSON.stringify({ rates: cachedRates, timestamp: lastFetchTime })
         )
         return cachedRates
@@ -85,7 +85,7 @@ export async function fetchExchangeRates(): Promise<Record<string, number>> {
         cachedRates = { ...fallbackRates, ...data.rates }
         lastFetchTime = Date.now()
         await AsyncStorage.setItem(
-          "subkeep_exchange_rates",
+          "minisub_exchange_rates",
           JSON.stringify({ rates: cachedRates, timestamp: lastFetchTime })
         )
         return cachedRates

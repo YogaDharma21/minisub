@@ -167,7 +167,7 @@ export default function TabLayout() {
             resizeMode="contain"
           />
           <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text, letterSpacing: -0.6 }}>
-            SubKeep
+            MiniSub
           </Text>
         </View>
         <View style={{ flex: 1 }} />

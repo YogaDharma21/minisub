@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useState } from "react"
 import {
   View,
   Text,
@@ -7,7 +7,7 @@ import {
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { useRouter } from "expo-router"
-import { useQuery, useMutation } from "convex/react"
+import { useQuery, useMutation, useConvex } from "convex/react"
 import { useAuth } from "@clerk/expo"
 import { api } from "@/convex/_generated/api"
 import {
@@ -27,6 +27,13 @@ import * as FileSystem from "expo-file-system/legacy"
 import * as Sharing from "expo-sharing"
 import { getSymbol } from "@/constants/currencies"
 import { exportSubscriptionsToCSV, parseCSVToSubscriptions, exportTransactionsToCSV } from "@/lib/csv"
+import {
+  formatBackupFilename,
+  parseAndNormalizeBackup,
+  serializeBackupPayload,
+  type ParsedBackup,
+} from "@/lib/backup"
+import { RestorePreviewModal } from "@/components/restore-preview-modal"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert } from "@/hooks/use-alert"
@@ -36,17 +43,19 @@ export default function SettingsScreen() {
   const { colors, isDark } = useThemeColor()
   const { isSignedIn, signOut } = useAuth()
   const { showAlert, showToast, showAboutModal } = useAlert()
+  const convex = useConvex()
+
+  const [isExportingBackup, setIsExportingBackup] = useState(false)
+  const [pendingRestoreBackup, setPendingRestoreBackup] = useState<ParsedBackup | null>(null)
+  const [isRestoringBackup, setIsRestoringBackup] = useState(false)
 
   const subscriptions = useQuery(api.subscriptions.list, isSignedIn ? {} : "skip")
-  const payments = useQuery(api.payments.list, isSignedIn ? {} : "skip")
-  const accounts = useQuery(api.accounts.list, isSignedIn ? { includeArchived: true } : "skip")
   const transactions = useQuery(api.transactions.list, isSignedIn ? {} : "skip")
-  const budgets = useQuery(api.budgets.list, isSignedIn ? {} : "skip")
 
   const removeAll = useMutation(api.subscriptions.removeAll)
   const removeAllFinance = useMutation(api.transactions.removeAll)
   const restoreSubscriptions = useMutation(api.subscriptions.restoreAll)
-  const restorePayments = useMutation(api.payments.restoreAll)
+  const restoreData = useMutation(api.backup.restoreData)
 
   const { primaryCurrency } = usePrimaryCurrency()
 
@@ -156,84 +165,31 @@ export default function SettingsScreen() {
   }
 
   const handleFullBackup = async () => {
-    if (!subscriptions || !payments) return
+    if (!isSignedIn || isExportingBackup) return
 
+    setIsExportingBackup(true)
     try {
-      const data = {
-        version: 2,
-        exportDate: new Date().toISOString(),
-        subscriptions: subscriptions.map((s) => ({
-          name: s.name,
-          icon: s.icon,
-          color: s.color,
-          price: s.price,
-          currency: s.currency,
-          cycle: s.cycle,
-          category: s.category,
-          startDate: s.startDate,
-          nextBilling: s.nextBilling,
-          isActive: s.isActive,
-          isTrial: s.isTrial,
-          trialEndDate: s.trialEndDate,
-          cancelUrl: s.cancelUrl,
-          isShared: s.isShared,
-          totalPlanPrice: s.totalPlanPrice,
-          totalMembers: s.totalMembers,
-        })),
-        payments: payments.map((p) => ({
-          name: p.name,
-          icon: p.icon,
-          color: p.color,
-          amount: p.amount,
-          currency: p.currency,
-          category: p.category,
-          date: p.date,
-        })),
-        accounts: (accounts || []).map((a) => ({
-          name: a.name,
-          type: a.type,
-          balance: a.balance,
-          currency: a.currency,
-          icon: a.icon,
-          color: a.color,
-          last4: a.last4,
-        })),
-        transactions: (transactions || []).map((t) => ({
-          type: t.type,
-          amount: t.amount,
-          currency: t.currency,
-          category: t.category,
-          date: t.date,
-          note: t.note,
-          icon: t.icon,
-          color: t.color,
-        })),
-        budgets: (budgets || []).map((b) => ({
-          category: b.category,
-          amount: b.amount,
-          currency: b.currency,
-          month: b.month,
-        })),
-      }
+      const payload = await convex.query(api.backup.exportData, {})
+      const serialized = serializeBackupPayload(payload)
+      const fileUri = `${FileSystem.cacheDirectory}${formatBackupFilename()}`
 
-      const date = new Date().toISOString().split("T")[0]
-      const fileUri = `${FileSystem.cacheDirectory}minisub-backup-${date}.json`
-
-      await FileSystem.writeAsStringAsync(
-        fileUri,
-        JSON.stringify(data, null, 2),
-        { encoding: FileSystem.EncodingType.UTF8 }
-      )
+      await FileSystem.writeAsStringAsync(fileUri, serialized, {
+        encoding: FileSystem.EncodingType.UTF8,
+      })
 
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(fileUri, {
           mimeType: "application/json",
           dialogTitle: "Export Full Backup JSON",
         })
+      } else {
+        showToast("Full backup generated successfully", "success")
       }
     } catch (e) {
       console.error(e)
       showToast("Failed to create full backup", "error")
+    } finally {
+      setIsExportingBackup(false)
     }
   }
 
@@ -300,44 +256,70 @@ export default function SettingsScreen() {
         encoding: FileSystem.EncodingType.UTF8,
       })
 
-      const data = JSON.parse(content)
-      if (!data.subscriptions || !Array.isArray(data.subscriptions)) {
+      let parsed: ParsedBackup
+      try {
+        parsed = parseAndNormalizeBackup(content)
+      } catch (err) {
         showAlert({
           title: "Invalid Backup",
-          message: "The JSON file does not contain a valid subscription list.",
+          message: err instanceof Error ? err.message : "Invalid JSON backup file",
           icon: "error",
         })
         return
       }
 
-      const count = data.subscriptions.length
-      const payCount = data.payments?.length || 0
-
-      showAlert({
-        title: "Restore Backup?",
-        message: `Ready to restore ${count} subscriptions${payCount > 0 ? ` and ${payCount} payments` : ""}.`,
-        icon: "info",
-        buttons: [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Restore",
-            onPress: async () => {
-              try {
-                await restoreSubscriptions({ subscriptions: data.subscriptions })
-                if (data.payments && data.payments.length > 0) {
-                  await restorePayments({ payments: data.payments })
-                }
-                showToast(`Successfully restored ${count} subscriptions!`, "success")
-              } catch {
-                showToast("Failed to restore backup", "error")
-              }
-            },
-          },
-        ],
-      })
+      setPendingRestoreBackup(parsed)
     } catch (e) {
       console.error(e)
-      showToast("Invalid JSON backup file", "error")
+      showToast("Failed to read JSON backup file", "error")
+    }
+  }
+
+  const handleCloseRestorePreview = () => {
+    if (isRestoringBackup) return
+    setPendingRestoreBackup(null)
+  }
+
+  const handleConfirmRestore = async () => {
+    if (!pendingRestoreBackup || isRestoringBackup) return
+
+    setIsRestoringBackup(true)
+    try {
+      const result = await restoreData({
+        version: pendingRestoreBackup.version,
+        exportedAt: pendingRestoreBackup.exportedAt,
+        data: pendingRestoreBackup.data,
+      })
+      const c = result.counts
+      const totalRestored =
+        c.subscriptions +
+        c.paymentMethods +
+        c.payments +
+        c.userSettings +
+        c.accounts +
+        c.transactions +
+        c.budgets
+      const parts = [
+        c.subscriptions > 0 ? `${c.subscriptions} subs` : null,
+        c.accounts > 0 ? `${c.accounts} accounts` : null,
+        c.transactions > 0 ? `${c.transactions} txns` : null,
+        c.budgets > 0 ? `${c.budgets} budgets` : null,
+        c.paymentMethods > 0 ? `${c.paymentMethods} cards` : null,
+        c.payments > 0 ? `${c.payments} payments` : null,
+      ].filter(Boolean)
+
+      showToast(
+        parts.length > 0
+          ? `Restored ${totalRestored} records (${parts.join(", ")})`
+          : `Restored ${totalRestored} records`,
+        "success"
+      )
+      setPendingRestoreBackup(null)
+    } catch (e) {
+      console.error(e)
+      showToast("Failed to restore backup", "error")
+    } finally {
+      setIsRestoringBackup(false)
     }
   }
 
@@ -586,6 +568,7 @@ export default function SettingsScreen() {
 
             <TouchableOpacity
               activeOpacity={0.7}
+              disabled={isExportingBackup}
               onPress={handleFullBackup}
               style={{
                 flexDirection: "row",
@@ -594,6 +577,7 @@ export default function SettingsScreen() {
                 gap: 12,
                 borderBottomWidth: 1,
                 borderBottomColor: colors.borderLight,
+                opacity: isExportingBackup ? 0.5 : 1,
               }}
             >
               <View style={{ width: 36, height: 36, borderRadius: 999, backgroundColor: colors.surfaceInset, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }}>
@@ -748,6 +732,14 @@ export default function SettingsScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <RestorePreviewModal
+        visible={pendingRestoreBackup !== null}
+        onClose={handleCloseRestorePreview}
+        backup={pendingRestoreBackup}
+        onConfirm={handleConfirmRestore}
+        isRestoring={isRestoringBackup}
+      />
 
     </SafeAreaView>
   )

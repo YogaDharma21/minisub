@@ -106,7 +106,7 @@ export function App() {
     return (
       <div className="h-screen w-screen flex flex-col bg-background text-foreground items-center justify-center">
         <div className="size-8 rounded-full border-2 border-primary border-t-transparent animate-spin mb-3" />
-        <p className="text-xs text-muted-foreground font-medium">Loading SubKeep Desktop...</p>
+        <p className="text-xs text-muted-foreground font-medium">Loading MiniSub Desktop...</p>
       </div>
     )
   }

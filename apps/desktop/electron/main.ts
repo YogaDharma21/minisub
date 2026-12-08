@@ -24,30 +24,30 @@ const CLERK_HOSTED_DOMAIN = "https://engaging-mole-10.clerk.accounts.dev"
 
 const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL
 
-app.name = "subkeep"
+app.name = "minisub"
 if (process.platform === "win32") {
-  app.setAppUserModelId("com.subkeep.desktop")
+  app.setAppUserModelId("com.minisub.desktop")
 }
 
-// Register custom protocol client for deep linking (subkeep://)
+// Register custom protocol client for deep linking (minisub://)
 if (process.defaultApp || !app.isPackaged) {
   if (process.argv.length >= 2) {
-    app.setAsDefaultProtocolClient("subkeep", process.execPath, [
+    app.setAsDefaultProtocolClient("minisub", process.execPath, [
       path.resolve(process.argv[1]),
     ])
   } else {
-    app.setAsDefaultProtocolClient("subkeep", process.execPath, [
+    app.setAsDefaultProtocolClient("minisub", process.execPath, [
       path.resolve("."),
     ])
   }
 } else {
-  app.setAsDefaultProtocolClient("subkeep")
+  app.setAsDefaultProtocolClient("minisub")
 }
 
-// Function to handle deep link URLs (e.g., subkeep://auth-callback?...)
+// Function to handle deep link URLs (e.g., minisub://auth-callback?...)
 function handleDeepLink(urlString: string) {
   try {
-    const raw = urlString.replace(/^subkeep:\/?\/?/, "")
+    const raw = urlString.replace(/^minisub:\/?\/?/, "")
     const parsed = new URL(`http://localhost/${raw}`)
     const queryParams: Record<string, string> = {}
     parsed.searchParams.forEach((val, key) => {
@@ -85,7 +85,7 @@ app.on("second-instance", (_event, commandLine) => {
   }
 
   // Check command line arguments on Windows for deep link protocol
-  const deepLink = commandLine.find((arg) => arg.startsWith("subkeep://"))
+  const deepLink = commandLine.find((arg) => arg.startsWith("minisub://"))
   if (deepLink) {
     handleDeepLink(deepLink)
   }
@@ -198,8 +198,8 @@ function startAuthLoopbackServer() {
 
       const iconDataUri = getAppIconDataUri()
       const iconImg = iconDataUri
-        ? `<img src="${iconDataUri}" alt="SubKeep" style="width: 100%; height: 100%; object-fit: cover;" />`
-        : `<span style="font-weight: 900; font-size: 24px; color: #ffffff;">S</span>`
+        ? `<img src="${iconDataUri}" alt="MiniSub" style="width: 100%; height: 100%; object-fit: cover;" />`
+        : `<span style="font-weight: 900; font-size: 24px; color: #ffffff;">M</span>`
 
       // Send deep link trigger HTML to the browser tab
       const html = `<!DOCTYPE html>
@@ -207,7 +207,7 @@ function startAuthLoopbackServer() {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SubKeep Desktop</title>
+  <title>MiniSub Desktop</title>
   <style>
     body {
       margin: 0;
@@ -270,11 +270,11 @@ function startAuthLoopbackServer() {
       ${iconImg}
     </div>
     <h1>Signed In Successfully</h1>
-    <p>Click below if your browser did not automatically prompt you to open SubKeep.</p>
-    <a id="deepLinkBtn" class="btn" href="#">Open SubKeep</a>
+    <p>Click below if your browser did not automatically prompt you to open MiniSub.</p>
+    <a id="deepLinkBtn" class="btn" href="#">Open MiniSub</a>
   </div>
   <script>
-    const deepLinkUrl = "subkeep://auth-callback" + window.location.search;
+    const deepLinkUrl = "minisub://auth-callback" + window.location.search;
     document.getElementById("deepLinkBtn").href = deepLinkUrl;
     setTimeout(() => {
       window.location.href = deepLinkUrl;
@@ -346,7 +346,7 @@ function createWindow() {
     height: 840,
     minWidth: 1024,
     minHeight: 700,
-    title: "SubKeep",
+    title: "MiniSub",
     icon: iconPath,
     backgroundColor: "#09090b",
     frame: false,
@@ -471,7 +471,7 @@ ipcMain.handle("shell:open-external", async (_event, url: string) => {
 ipcMain.handle("notification:show", (_event, { title, body }: { title: string; body: string }) => {
   if (Notification.isSupported()) {
     new Notification({
-      title: title || "SubKeep",
+      title: title || "MiniSub",
       body: body || "",
     }).show()
     return true

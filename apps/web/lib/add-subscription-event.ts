@@ -1,4 +1,4 @@
-export const OPEN_ADD_SUBSCRIPTION_EVENT = "subkeep_open_add_subscription"
+export const OPEN_ADD_SUBSCRIPTION_EVENT = "minisub_open_add_subscription"
 
 export function openAddSubscriptionSheet() {
   if (typeof window !== "undefined") {

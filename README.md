@@ -1,6 +1,6 @@
-# SubKeep (v0.1.0)
+# MiniSub (v0.1.0)
 
-SubKeep is a sleek, modern personal finance tracker that helps you log expenses and income, set category budgets, track account balances and net worth, and manage subscriptions — recurring billing cycles, trials, payment schedules, and monthly spending analytics — in one clean dashboard.
+MiniSub is a sleek, modern personal finance tracker that helps you log expenses and income, set category budgets, track account balances and net worth, and manage subscriptions — recurring billing cycles, trials, payment schedules, and monthly spending analytics — in one clean dashboard.
 
 ---
 
@@ -32,11 +32,11 @@ Each application in `apps/` is self-contained with its own dependencies
 and `pnpm-lock.yaml` — install and run commands inside each app directory:
 
 ```text
-subkeep/
+minisub/
 ├── apps/
-│   ├── web/        # SubKeep Web App (Next.js 16 + Convex + Clerk + Tailwind CSS v4)
-│   ├── mobile/     # SubKeep Mobile App (Expo SDK 58 + Convex + Clerk)
-│   ├── desktop/    # SubKeep Desktop App (Electron + Vite + Convex + Clerk)
+│   ├── web/        # MiniSub Web App (Next.js 16 + Convex + Clerk + Tailwind CSS v4)
+│   ├── mobile/     # MiniSub Mobile App (Expo SDK 58 + Convex + Clerk)
+│   ├── desktop/    # MiniSub Desktop App (Electron + Vite + Convex + Clerk)
 ├── docker/         # Docker orchestration configurations
 ├── docs/           # Architecture & technical documentation
 └── scripts/        # Utility automation scripts

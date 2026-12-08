@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "SubKeep",
-    "slug": "subkeep",
+    "name": "MiniSub",
+    "slug": "minisub",
     "version": "0.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -13,7 +13,7 @@
       "backgroundColor": "#09090b"
     },
     "android": {
-      "package": "com.subkeep.mobile",
+      "package": "com.minisub.mobile",
       "backgroundColor": "#09090b",
       "adaptiveIcon": {
         "backgroundColor": "#000000",

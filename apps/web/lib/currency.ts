@@ -12,7 +12,7 @@ let lastFetchTime = 0
 export function getStoredExchangeRates(): Record<string, number> {
   if (typeof window === "undefined") return fallbackRates
   try {
-    const cached = localStorage.getItem("subkeep_exchange_rates")
+    const cached = localStorage.getItem("minisub_exchange_rates")
     if (cached) {
       const parsed = JSON.parse(cached)
       if (parsed.rates) {
@@ -36,7 +36,7 @@ export function setExchangeRatesCache(
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(
-        "subkeep_exchange_rates",
+        "minisub_exchange_rates",
         JSON.stringify({ rates: cachedRates, timestamp: lastFetchTime })
       )
     } catch {
@@ -50,7 +50,7 @@ export async function fetchExchangeRates(): Promise<Record<string, number>> {
   if (typeof window === "undefined") return fallbackRates
 
   // Use localStorage cache if updated within the last 12 hours
-  const cached = localStorage.getItem("subkeep_exchange_rates")
+  const cached = localStorage.getItem("minisub_exchange_rates")
   if (cached) {
     try {
       const parsed = JSON.parse(cached)
@@ -72,7 +72,7 @@ export async function fetchExchangeRates(): Promise<Record<string, number>> {
         cachedRates = { ...fallbackRates, ...data.rates }
         lastFetchTime = Date.now()
         localStorage.setItem(
-          "subkeep_exchange_rates",
+          "minisub_exchange_rates",
           JSON.stringify({ rates: cachedRates, timestamp: lastFetchTime })
         )
         return cachedRates
@@ -90,7 +90,7 @@ export async function fetchExchangeRates(): Promise<Record<string, number>> {
         cachedRates = { ...fallbackRates, ...data.rates }
         lastFetchTime = Date.now()
         localStorage.setItem(
-          "subkeep_exchange_rates",
+          "minisub_exchange_rates",
           JSON.stringify({ rates: cachedRates, timestamp: lastFetchTime })
         )
         return cachedRates

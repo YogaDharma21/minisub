@@ -28,7 +28,7 @@ export interface ParsedBackup {
 }
 
 const UNRECOGNIZED_BACKUP_ERROR =
-  "Unrecognized backup format. Expected SubKeep v1, v2, or v3 JSON."
+  "Unrecognized backup format. Expected MiniSub v1, v2, or v3 JSON."
 
 const RECOGNIZED_TABLE_KEYS = [
   "subscriptions",
@@ -213,7 +213,7 @@ export function parseAndNormalizeBackup(raw: unknown): ParsedBackup {
 
 export function formatBackupFilename(date: Date = new Date()): string {
   const dateStr = date.toISOString().split("T")[0]
-  return `subkeep-backup-${dateStr}.json`
+  return `minisub-backup-${dateStr}.json`
 }
 
 export function serializeBackupPayload(payload: unknown): string {

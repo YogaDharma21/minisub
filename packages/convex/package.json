@@ -1,5 +1,5 @@
 {
-  "name": "@subkeep/convex",
+  "name": "@minisub/convex",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -34,7 +34,7 @@
     "convex": "^1.42.3"
   },
   "devDependencies": {
-    "@subkeep/tsconfig": "workspace:*",
+    "@minisub/tsconfig": "workspace:*",
     "@types/node": "^20.19.43",
     "typescript": "^5"
   }

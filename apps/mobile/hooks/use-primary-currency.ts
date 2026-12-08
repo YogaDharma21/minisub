@@ -30,7 +30,7 @@ export function usePrimaryCurrency() {
       }
     })
     fetchExchangeRates().then(setFetchedRates)
-    AsyncStorage.getItem("subkeep_primary_currency").then((cached) => {
+    AsyncStorage.getItem("minisub_primary_currency").then((cached) => {
       if (cached) setLocalFallbackCurrency(cached)
     })
   }, [])
@@ -53,7 +53,7 @@ export function usePrimaryCurrency() {
     async (currency: string) => {
       const upper = currency.toUpperCase()
       setLocalFallbackCurrency(upper)
-      await AsyncStorage.setItem("subkeep_primary_currency", upper)
+      await AsyncStorage.setItem("minisub_primary_currency", upper)
 
       if (isSignedIn) {
         try {

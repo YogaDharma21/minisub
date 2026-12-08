@@ -1,6 +1,6 @@
-﻿{
-  "name": "SubKeep",
-  "short_name": "SubKeep",
+{
+  "name": "MiniSub",
+  "short_name": "MiniSub",
   "description": "Track your subscriptions and never miss a payment.",
   "start_url": "/",
   "display": "standalone",

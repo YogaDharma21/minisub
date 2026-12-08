@@ -16,7 +16,7 @@ export interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
 
-const THEME_STORAGE_KEY = "subkeep_theme_mode"
+const THEME_STORAGE_KEY = "minisub_theme_mode"
 
 export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme()

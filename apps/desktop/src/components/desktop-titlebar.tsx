@@ -94,10 +94,10 @@ export function DesktopTitlebar({
         <div className="flex items-center gap-2 app-no-drag" style={noDragStyle}>
           <img
             src="/app-icon.png"
-            alt="SubKeep"
+            alt="MiniSub"
             className="size-5 rounded-lg object-contain shadow-none"
           />
-          <span className="text-[12px] font-medium tracking-[-0.01em] text-foreground">SubKeep</span>
+          <span className="text-[12px] font-medium tracking-[-0.01em] text-foreground">MiniSub</span>
         </div>
 
         {/* Center: Draggable Spacer Only */}
@@ -159,10 +159,10 @@ export function DesktopTitlebar({
       <div className="flex items-center gap-2 app-no-drag" style={noDragStyle}>
         <img
           src="/app-icon.png"
-          alt="SubKeep"
+          alt="MiniSub"
           className="size-5 rounded-lg object-contain shadow-none"
         />
-        <span className="text-[12px] font-medium tracking-[-0.01em] text-foreground">SubKeep</span>
+        <span className="text-[12px] font-medium tracking-[-0.01em] text-foreground">MiniSub</span>
         {sectionName && (
           <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
             <span className="text-border">/</span>

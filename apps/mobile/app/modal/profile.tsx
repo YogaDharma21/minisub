@@ -198,7 +198,7 @@ export default function ProfileModal() {
 
           <View style={{ alignItems: "center", gap: 4 }}>
             <Text style={{ fontSize: 18, fontWeight: "600", color: colors.text }}>
-              {user.fullName || `${user.firstName || ""} ${user.lastName || ""}`.trim() || "SubKeep User"}
+              {user.fullName || `${user.firstName || ""} ${user.lastName || ""}`.trim() || "MiniSub User"}
             </Text>
             <Text style={{ fontSize: 13, color: colors.mutedText }}>
               {user.primaryEmailAddress?.emailAddress}

@@ -3,9 +3,9 @@
 ## Project Structure
 
 ```text
-subkeep/
+minisub/
 ├── apps/
-│   ├── web/        # SubKeep Next.js 16 App Router (React 19, Convex, Clerk, Tailwind CSS v4)
+│   ├── web/        # MiniSub Next.js 16 App Router (React 19, Convex, Clerk, Tailwind CSS v4)
 │   ├── mobile/     # Reserved for mobile client
 │   ├── desktop/    # Reserved for desktop client
 │   ├── extension/  # Reserved for browser extension

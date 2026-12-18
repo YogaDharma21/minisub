@@ -140,10 +140,10 @@ export function LandingPage() {
   return (
     <div className="min-h-full w-full bg-background text-foreground flex flex-col items-center justify-center px-4 py-8 selection:bg-foreground/10 selection:text-foreground select-none">
       <div className="w-full max-w-sm mx-auto flex flex-col items-center text-center space-y-7 sm:space-y-8 animate-in fade-in zoom-in-95 duration-300">
-        {/* SubKeep App Icon */}
+        {/* MiniSub App Icon */}
         <img
           src="/app-icon.png"
-          alt="SubKeep"
+          alt="MiniSub"
           className="size-24 sm:size-28 rounded-[28px] object-contain shadow-2xl"
         />
 

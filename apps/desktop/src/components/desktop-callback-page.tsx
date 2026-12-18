@@ -27,9 +27,9 @@ export function DesktopCallbackPage() {
       // Loopback post failed or app is listening via deep link
     }
 
-    // Trigger native deep link to prompt the browser's "Open SubKeep?" modal
+    // Trigger native deep link to prompt the browser's "Open MiniSub?" modal
     try {
-      const deepLink = `subkeep://auth-callback${window.location.search}`
+      const deepLink = `minisub://auth-callback${window.location.search}`
       window.location.href = deepLink
       setStatus("prompted")
     } catch {
@@ -46,10 +46,10 @@ export function DesktopCallbackPage() {
   return (
     <div className="min-h-screen w-full bg-background text-foreground flex flex-col items-center justify-center p-4 selection:bg-foreground/15 selection:text-foreground select-none">
       <div className="w-full max-w-sm mx-auto bg-card border border-border rounded-2xl p-8 text-center space-y-6 shadow-2xl shadow-black/80 animate-in fade-in zoom-in-95 duration-200">
-        {/* SubKeep App Icon */}
+        {/* MiniSub App Icon */}
         <img
           src="/app-icon.png"
-          alt="SubKeep"
+          alt="MiniSub"
           className="size-20 rounded-3xl shadow-xl shadow-white/5 mx-auto object-contain"
         />
 
@@ -59,7 +59,7 @@ export function DesktopCallbackPage() {
             Continue in desktop app
           </h1>
           <p className="text-xs text-muted-foreground leading-relaxed max-w-xs mx-auto">
-            Authentication complete! Click below if your browser did not automatically prompt you to open SubKeep.
+            Authentication complete! Click below if your browser did not automatically prompt you to open MiniSub.
           </p>
         </div>
 
@@ -70,14 +70,14 @@ export function DesktopCallbackPage() {
             className="w-full h-12 rounded-xl bg-foreground text-background font-medium text-xs uppercase tracking-[0.18em] flex items-center justify-center gap-2 hover:bg-foreground/90 hover:scale-[1.01] active:scale-[0.99] transition-all shadow-xl cursor-pointer"
           >
             <ExternalLink className="size-4" />
-            <span>Open SubKeep Desktop</span>
+            <span>Open MiniSub Desktop</span>
           </button>
 
           <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
             {status === "connecting" ? (
               <>
                 <Loader2 className="size-3.5 animate-spin" />
-                <span>Opening SubKeep Desktop...</span>
+                <span>Opening MiniSub Desktop...</span>
               </>
             ) : (
               <>

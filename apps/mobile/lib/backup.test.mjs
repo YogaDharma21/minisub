@@ -7,7 +7,7 @@ import {
 } from "./backup.ts"
 
 const EXPECTED_ERROR =
-  "Unrecognized backup format. Expected SubKeep v1, v2, or v3 JSON."
+  "Unrecognized backup format. Expected MiniSub v1, v2, or v3 JSON."
 
 describe("parseAndNormalizeBackup", () => {
   it("parses v1 subscription array and JSON string", () => {
@@ -162,14 +162,14 @@ describe("parseAndNormalizeBackup", () => {
 })
 
 describe("formatBackupFilename", () => {
-  it("formats provided Date into subkeep-backup-YYYY-MM-DD.json", () => {
+  it("formats provided Date into minisub-backup-YYYY-MM-DD.json", () => {
     const filename = formatBackupFilename(new Date("2026-11-04T23:59:59.000Z"))
-    assert.strictEqual(filename, "subkeep-backup-2026-11-04.json")
+    assert.strictEqual(filename, "minisub-backup-2026-11-04.json")
   })
 
   it("uses current date when no argument is provided", () => {
     const filename = formatBackupFilename()
-    assert.match(filename, /^subkeep-backup-\d{4}-\d{2}-\d{2}\.json$/)
+    assert.match(filename, /^minisub-backup-\d{4}-\d{2}-\d{2}\.json$/)
   })
 })
 

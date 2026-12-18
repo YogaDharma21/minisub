@@ -1,7 +1,7 @@
 version: '3.8'
 
 services:
-  # SubKeep Web Application
+  # MiniSub Web Application
   web:
     build:
       context: ../apps/web

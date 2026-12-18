@@ -102,7 +102,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
 
   const handleTestNotification = async () => {
     await requestWebPushPermission()
-    sendDesktopNotification("SubKeep Notification Test", "Desktop notifications are working perfectly!")
+    sendDesktopNotification("MiniSub Notification Test", "Desktop notifications are working perfectly!")
     toast.success("Desktop notification sent!")
   }
 
@@ -137,7 +137,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
     }
     const csvContent = exportSubscriptionsToCSV(subscriptions)
     const date = new Date().toISOString().split("T")[0]
-    await saveFileNativeOrWeb(csvContent, `subkeep-subscriptions-${date}.csv`, "text/csv;charset=utf-8;", "csv")
+    await saveFileNativeOrWeb(csvContent, `minisub-subscriptions-${date}.csv`, "text/csv;charset=utf-8;", "csv")
   }
 
   const handleExportJSON = async () => {
@@ -181,7 +181,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
       totalMembers: s.totalMembers,
     }))
     const date = new Date().toISOString().split("T")[0]
-    await saveFileNativeOrWeb(JSON.stringify({ subscriptions: data }, null, 2), `subkeep-export-${date}.json`, "application/json", "json")
+    await saveFileNativeOrWeb(JSON.stringify({ subscriptions: data }, null, 2), `minisub-export-${date}.json`, "application/json", "json")
   }
 
   const handleBackup = async () => {
@@ -290,7 +290,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
       })),
     }
     const date = new Date().toISOString().split("T")[0]
-    await saveFileNativeOrWeb(JSON.stringify(data, null, 2), `subkeep-backup-${date}.json`, "application/json", "json")
+    await saveFileNativeOrWeb(JSON.stringify(data, null, 2), `minisub-backup-${date}.json`, "application/json", "json")
   }
 
   const handleExportTransactionsCSV = async () => {
@@ -300,7 +300,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
     }
     const csvContent = exportTransactionsToCSV(transactions)
     const date = new Date().toISOString().split("T")[0]
-    await saveFileNativeOrWeb(csvContent, `subkeep-transactions-${date}.csv`, "text/csv;charset=utf-8;", "csv")
+    await saveFileNativeOrWeb(csvContent, `minisub-transactions-${date}.csv`, "text/csv;charset=utf-8;", "csv")
   }
 
   const handleOpenJsonFile = async () => {
@@ -450,7 +450,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
             </div>
             <div className="min-w-0">
               <h2 className="text-sm font-medium text-foreground truncate">
-                {user.fullName || "SubKeep User"}
+                {user.fullName || "MiniSub User"}
               </h2>
               <p className="text-xs text-muted-foreground truncate">
                 {user.primaryEmailAddress?.emailAddress}
@@ -747,7 +747,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
               <Info className="size-4 text-foreground/80" />
             </div>
             <div>
-              <div className="text-sm font-medium text-foreground">About SubKeep</div>
+              <div className="text-sm font-medium text-foreground">About MiniSub</div>
               <div className="text-xs text-muted-foreground">Version 0.0.1 · Runtime & System info</div>
             </div>
           </div>
@@ -854,10 +854,10 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
             <div className="flex items-center gap-2.5">
               <img
                 src="/app-icon.png"
-                alt="SubKeep"
+                alt="MiniSub"
                 className="size-6 rounded-lg object-contain shadow-none"
               />
-              <DialogTitle className="text-base font-medium">About SubKeep Desktop</DialogTitle>
+              <DialogTitle className="text-base font-medium">About MiniSub Desktop</DialogTitle>
             </div>
             <DialogDescription className="text-xs text-muted-foreground">
               Modern Subscription & Recurring Expense Tracker

@@ -653,7 +653,7 @@ export function SearchModal({
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Sparkles size={13} color={colors.primary} />
                 <Text style={{ fontSize: 11, fontWeight: "600", color: colors.text }}>
-                  SubKeep Search
+                  MiniSub Search
                 </Text>
               </View>
               <Text style={{ fontSize: 10, color: colors.mutedText }}>

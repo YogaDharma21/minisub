@@ -1,5 +1,5 @@
 {
-  "extends": "@subkeep/tsconfig/vite.json",
+  "extends": "@minisub/tsconfig/vite.json",
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {

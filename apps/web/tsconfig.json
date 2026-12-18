@@ -1,5 +1,5 @@
 {
-  "extends": "@subkeep/tsconfig/nextjs.json",
+  "extends": "@minisub/tsconfig/nextjs.json",
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "paths": {

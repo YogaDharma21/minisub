@@ -121,7 +121,7 @@ export default function SignUpScreen() {
             <Text style={{ fontSize: 13, color: colors.mutedText, textAlign: "center" }}>
               {pendingVerification
                 ? `Enter the 6-digit verification code sent to ${emailAddress}`
-                : "Get started with SubKeep subscription manager"}
+                : "Get started with MiniSub subscription manager"}
             </Text>
           </View>
 

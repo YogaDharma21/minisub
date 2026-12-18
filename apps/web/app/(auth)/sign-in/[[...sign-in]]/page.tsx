@@ -9,13 +9,13 @@ export default function SignInPage() {
       <div className="mb-6 flex flex-col items-center text-center">
         <Image
           src="/app-icon.png"
-          alt="SubKeep"
+          alt="MiniSub"
           width={48}
           height={48}
           className="mb-3 size-12 rounded-xl object-contain shadow-xs"
           priority
         />
-        <h1 className="text-lg font-medium tracking-tight">SubKeep</h1>
+        <h1 className="text-lg font-medium tracking-tight">MiniSub</h1>
         <p className="mt-1 text-xs text-muted-foreground">
           Track your subscriptions
         </p>

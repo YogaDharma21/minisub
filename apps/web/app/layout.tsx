@@ -17,8 +17,8 @@ const fontMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "SubKeep",
-    template: "%s - SubKeep",
+    default: "MiniSub",
+    template: "%s - MiniSub",
   },
   description: "Track expenses, budgets, accounts, and subscriptions in one place.",
   icons: {

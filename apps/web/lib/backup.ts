@@ -52,7 +52,7 @@ export function parseAndNormalizeBackup(raw: unknown): ParsedBackup {
     try {
       parsed = JSON.parse(raw)
     } catch {
-      throw new Error("Unrecognized backup format. Expected SubKeep v1, v2, or v3 JSON.")
+      throw new Error("Unrecognized backup format. Expected MiniSub v1, v2, or v3 JSON.")
     }
   }
 
@@ -63,7 +63,7 @@ export function parseAndNormalizeBackup(raw: unknown): ParsedBackup {
   if (Array.isArray(parsed)) {
     // v1: array of subscriptions
     if (parsed.length > 0 && !validateRecordsArray(parsed)) {
-      throw new Error("Unrecognized backup format. Expected SubKeep v1, v2, or v3 JSON.")
+      throw new Error("Unrecognized backup format. Expected MiniSub v1, v2, or v3 JSON.")
     }
 
     version = 1
@@ -85,7 +85,7 @@ export function parseAndNormalizeBackup(raw: unknown): ParsedBackup {
       exportedAt = typeof parsed.exportedAt === "string" ? parsed.exportedAt : undefined
 
       if ("data" in parsed && !isObject(parsed.data)) {
-        throw new Error("Unrecognized backup format. Expected SubKeep v1, v2, or v3 JSON.")
+        throw new Error("Unrecognized backup format. Expected MiniSub v1, v2, or v3 JSON.")
       }
 
       const source: Record<string, unknown> = isObject(parsed.data) ? parsed.data : parsed
@@ -105,7 +105,7 @@ export function parseAndNormalizeBackup(raw: unknown): ParsedBackup {
         !validateRecordsArray(transactions) ||
         !validateRecordsArray(budgets)
       ) {
-        throw new Error("Unrecognized backup format. Expected SubKeep v1, v2, or v3 JSON.")
+        throw new Error("Unrecognized backup format. Expected MiniSub v1, v2, or v3 JSON.")
       }
 
       const rawSettings = source.userSettings
@@ -128,12 +128,12 @@ export function parseAndNormalizeBackup(raw: unknown): ParsedBackup {
       }
     } else if (parsed.subscriptions) {
       if (!Array.isArray(parsed.subscriptions) || !validateRecordsArray(parsed.subscriptions)) {
-        throw new Error("Unrecognized backup format. Expected SubKeep v1, v2, or v3 JSON.")
+        throw new Error("Unrecognized backup format. Expected MiniSub v1, v2, or v3 JSON.")
       }
 
       const payments = Array.isArray(parsed.payments) ? parsed.payments : []
       if (!validateRecordsArray(payments)) {
-        throw new Error("Unrecognized backup format. Expected SubKeep v1, v2, or v3 JSON.")
+        throw new Error("Unrecognized backup format. Expected MiniSub v1, v2, or v3 JSON.")
       }
 
       version = 2
@@ -148,10 +148,10 @@ export function parseAndNormalizeBackup(raw: unknown): ParsedBackup {
         budgets: [],
       }
     } else {
-      throw new Error("Unrecognized backup format. Expected SubKeep v1, v2, or v3 JSON.")
+      throw new Error("Unrecognized backup format. Expected MiniSub v1, v2, or v3 JSON.")
     }
   } else {
-    throw new Error("Unrecognized backup format. Expected SubKeep v1, v2, or v3 JSON.")
+    throw new Error("Unrecognized backup format. Expected MiniSub v1, v2, or v3 JSON.")
   }
 
   const counts: Record<
@@ -189,7 +189,7 @@ export function parseAndNormalizeBackup(raw: unknown): ParsedBackup {
         : RECOGNIZED_TABLE_KEYS.some((key) => key in parsed))
 
     if (!isValidEmptyV1 && !isValidEmptyV2 && !isValidEmptyV3) {
-      throw new Error("Unrecognized backup format. Expected SubKeep v1, v2, or v3 JSON.")
+      throw new Error("Unrecognized backup format. Expected MiniSub v1, v2, or v3 JSON.")
     }
   }
 
@@ -221,7 +221,7 @@ export function downloadBackupJson(backupPayload: unknown, filename?: string): v
   const blob = new Blob([jsonString], { type: "application/json" })
   const url = URL.createObjectURL(blob)
   const dateStr = new Date().toISOString().split("T")[0]
-  const finalFilename = filename || `subkeep-backup-${dateStr}.json`
+  const finalFilename = filename || `minisub-backup-${dateStr}.json`
 
   const link = document.createElement("a")
   link.href = url

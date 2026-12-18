@@ -92,7 +92,7 @@ export default function MorePage() {
     }
     const csvContent = exportSubscriptionsToCSV(subscriptions)
     const date = new Date().toISOString().split("T")[0]
-    downloadFile(csvContent, `subkeep-subscriptions-${date}.csv`, "text/csv;charset=utf-8;")
+    downloadFile(csvContent, `minisub-subscriptions-${date}.csv`, "text/csv;charset=utf-8;")
     toast.success("Exported subscriptions to CSV")
   }
 
@@ -120,7 +120,7 @@ export default function MorePage() {
       totalMembers: s.totalMembers,
     }))
     const date = new Date().toISOString().split("T")[0]
-    downloadFile(JSON.stringify({ subscriptions: data }, null, 2), `subkeep-export-${date}.json`, "application/json")
+    downloadFile(JSON.stringify({ subscriptions: data }, null, 2), `minisub-export-${date}.json`, "application/json")
     toast.success("Exported subscriptions to JSON")
   }
 
@@ -141,7 +141,7 @@ export default function MorePage() {
     }
     const rows = exportTransactionsToCSV(transactions)
     const date = new Date().toISOString().split("T")[0]
-    downloadFile(rows, `subkeep-transactions-${date}.csv`, "text/csv;charset=utf-8;")
+    downloadFile(rows, `minisub-transactions-${date}.csv`, "text/csv;charset=utf-8;")
     toast.success("Exported transactions to CSV")
   }
 
@@ -230,7 +230,7 @@ export default function MorePage() {
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-sm font-medium text-foreground">
-                {user.fullName || "SubKeep User"}
+                {user.fullName || "MiniSub User"}
               </h2>
               <p className="truncate text-xs text-muted-foreground">
                 {user.primaryEmailAddress?.emailAddress}
@@ -368,7 +368,7 @@ export default function MorePage() {
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium text-foreground">Restore JSON Backup</div>
-              <div className="text-xs text-muted-foreground">Import from a previous SubKeep JSON backup</div>
+              <div className="text-xs text-muted-foreground">Import from a previous MiniSub JSON backup</div>
             </div>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
           </button>
@@ -385,7 +385,7 @@ export default function MorePage() {
             <Info className="size-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-foreground">About SubKeep</div>
+            <div className="text-sm font-medium text-foreground">About MiniSub</div>
             <div className="text-xs text-muted-foreground">Version 0.0.1</div>
           </div>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
@@ -480,26 +480,26 @@ export default function MorePage() {
             <div className="flex items-center gap-3">
               <Image
                 src="/app-icon.png"
-                alt="SubKeep"
+                alt="MiniSub"
                 width={36}
                 height={36}
                 className="size-9 rounded-xl object-contain shadow-xs"
               />
               <div>
-                <DialogTitle>About SubKeep</DialogTitle>
+                <DialogTitle>About MiniSub</DialogTitle>
                 <p className="text-xs text-muted-foreground">Version 0.0.1</p>
               </div>
             </div>
           </DialogHeader>
           <div className="space-y-4 text-sm text-muted-foreground pt-1">
             <p>
-              SubKeep is a sleek subscription management and analytics platform designed to keep your recurring expenses organized.
+              MiniSub is a sleek subscription management and analytics platform designed to keep your recurring expenses organized.
             </p>
             <p>
               Track monthly costs, view upcoming billing dates on a calendar, manage household group split plans with SplitKeep, track credit card vaults, and prevent unexpected charges.
             </p>
             <a
-              href="https://github.com/YogaDharma21/subkeep"
+              href="https://github.com/YogaDharma21/minisub"
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 text-foreground hover:underline font-medium pt-1"

@@ -44,7 +44,7 @@ ReactDOM.createRoot(rootElement).render(
       }}
     >
       <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-        <ThemeProvider defaultTheme="dark" storageKey="subkeep-theme">
+        <ThemeProvider defaultTheme="dark" storageKey="minisub-theme">
           <App />
         </ThemeProvider>
       </ConvexProviderWithClerk>

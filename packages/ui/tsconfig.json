@@ -1,5 +1,5 @@
 {
-  "extends": "@subkeep/tsconfig/base.json",
+  "extends": "@minisub/tsconfig/base.json",
   "compilerOptions": {
     "jsx": "react-jsx",
     "lib": ["DOM", "DOM.Iterable", "ESNext"],

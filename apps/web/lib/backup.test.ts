@@ -120,7 +120,7 @@ import { parseAndNormalizeBackup, downloadBackupJson } from "./backup.ts"
 
 // Test 6: Invalid formats throw expected error
 {
-  const expectedMsg = "Unrecognized backup format. Expected SubKeep v1, v2, or v3 JSON."
+  const expectedMsg = "Unrecognized backup format. Expected MiniSub v1, v2, or v3 JSON."
 
   assert.throws(() => parseAndNormalizeBackup(null), { message: expectedMsg })
   assert.throws(() => parseAndNormalizeBackup(undefined), { message: expectedMsg })

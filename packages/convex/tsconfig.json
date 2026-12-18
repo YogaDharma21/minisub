@@ -1,5 +1,5 @@
 {
-  "extends": "@subkeep/tsconfig/base.json",
+  "extends": "@minisub/tsconfig/base.json",
   "compilerOptions": {
     "target": "ESNext",
     "lib": ["ES2023", "dom"],

@@ -76,7 +76,7 @@ export function SettingsSheet({ open, onOpenChange }: SettingsSheetProps) {
         try {
           await updateSettings({ webPushEnabled: true })
           toast.success("Web push notifications enabled!")
-          sendWebPushNotification("SubKeep Reminders Active", "You will now receive billing and free trial push notifications!")
+          sendWebPushNotification("MiniSub Reminders Active", "You will now receive billing and free trial push notifications!")
         } catch {
           toast.error("Failed to save notification preference")
         }

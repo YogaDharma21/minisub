@@ -1,4 +1,4 @@
-# SubKeep (v0.1.0)
+# MiniSub (v0.1.0)
 
 A sleek, mobile-first personal finance tracker built with Next.js 16, Convex, Clerk, and Tailwind CSS v4 — with a full subscription tracker built in.
 

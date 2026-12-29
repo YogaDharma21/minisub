@@ -3,10 +3,12 @@
 import { useState, useMemo, useDeferredValue, memo, useCallback } from "react"
 import { Search, X } from "lucide-react"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import { categories } from "@/lib/constants"
-import { DynamicIcon } from "@/components/dynamic-icon"
-import { DEFAULT_TEMPLATES, type SubscriptionTemplate } from "@/lib/default-templates"
+import {
+  DEFAULT_TEMPLATES,
+  type SubscriptionTemplate,
+} from "@/lib/default-templates"
+import { cn } from "@/lib/utils"
 
 interface TemplateListProps {
   onSelect: (template: {
@@ -31,19 +33,12 @@ const TemplateRow = memo(function TemplateRow({
     <button
       type="button"
       onClick={() => onSelect(template)}
-      className="flex w-full cursor-pointer items-center gap-3 rounded-lg p-2.5 hover:bg-muted/70 active:bg-muted transition-colors text-left"
+      className="zen-row zen-row-click min-h-[46px] py-2.5"
     >
-      <div className="surface-inset flex size-10 shrink-0 items-center justify-center rounded-lg text-foreground shadow-xs">
-        <DynamicIcon name={template.icon} className="size-5" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold text-foreground truncate">
-          {template.name}
-        </div>
-        <div className="text-xs text-muted-foreground">
-          ${template.defaultPrice}/mo
-        </div>
-      </div>
+      <span className="truncate text-[14px] text-fg">{template.name}</span>
+      <span className="numeral shrink-0 text-[12px] text-fg-subtle">
+        ${template.defaultPrice}/mo
+      </span>
     </button>
   )
 })
@@ -80,40 +75,47 @@ export function TemplateList({ onSelect }: TemplateListProps) {
   )
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="relative mb-3 shrink-0">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    <div className="flex h-full flex-col gap-3">
+      <div className="relative shrink-0">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-fg-subtle" />
         <Input
-          placeholder="Search services (e.g. Netflix, Spotify, iCloud)..."
+          placeholder="Search templates"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="pl-9 pr-8"
+          className="pr-8 pl-9"
         />
         {search && (
           <button
             type="button"
             onClick={() => setSearch("")}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+            aria-label="Clear search"
+            className="absolute top-1/2 right-2.5 -translate-y-1/2 text-fg-subtle hover:text-fg"
           >
-            <X className="size-4" />
+            <X className="size-3.5" />
           </button>
         )}
       </div>
 
-      <div className="mb-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar shrink-0">
+      <div className="quiet-scroll flex shrink-0 gap-4 overflow-x-auto border-b border-border-subtle pb-2">
         {categories.map((cat) => (
-          <Badge
+          <button
             key={cat.value}
-            variant={activeCategory === cat.value ? "default" : "outline"}
-            className="cursor-pointer shrink-0 rounded-md px-3 py-1 text-xs transition-colors"
+            type="button"
             onClick={() => setActiveCategory(cat.value)}
+            aria-pressed={activeCategory === cat.value}
+            className={cn(
+              "shrink-0 whitespace-nowrap border-b pb-0.5 text-[12px] transition-colors",
+              activeCategory === cat.value
+                ? "border-fg font-medium text-fg"
+                : "border-transparent text-fg-subtle hover:text-fg"
+            )}
           >
             {cat.label}
-          </Badge>
+          </button>
         ))}
       </div>
 
-      <div className="h-[320px] overflow-y-auto overscroll-contain pr-1 flex flex-col gap-1 pb-2">
+      <div className="flex h-[300px] flex-col overflow-y-auto overscroll-contain pr-1">
         {filteredTemplates.length > 0 ? (
           filteredTemplates.map((template) => (
             <TemplateRow
@@ -123,9 +125,9 @@ export function TemplateList({ onSelect }: TemplateListProps) {
             />
           ))
         ) : (
-          <div className="py-12 text-center text-sm text-muted-foreground">
-            No services found for &quot;{search}&quot;
-          </div>
+          <p className="py-10 text-center text-[13px] text-fg-subtle">
+            No templates found.
+          </p>
         )}
       </div>
     </div>

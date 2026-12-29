@@ -12,13 +12,11 @@ import {
 import { useMutation } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
-import { ArrowDownRight, ArrowUpRight, CheckCircle2, X } from "lucide-react-native"
-import { DynamicIcon } from "@/components/dynamic-icon"
-import { Badge } from "@/components/ui/badge"
+import { X } from "lucide-react-native"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label, Numeral, Surface } from "@/components/ui/surface"
-import { Type } from "@/constants/theme"
+import { Numeral } from "@/components/ui/surface"
+import { Radii, Type } from "@/constants/theme"
 import { todayKey } from "@/constants/finance"
 import { useAlert } from "@/hooks/use-alert"
 import { useThemeColor } from "@/hooks/use-theme-color"
@@ -35,17 +33,15 @@ export interface ReconcileAccountSheetProps {
   account: ReconciliationAccountRef | null
 }
 
-interface ReconcileAccountFormProps {
-  account: ReconciliationAccountRef
-  onClose: () => void
-  submittingRef: React.MutableRefObject<boolean>
-}
-
 function ReconcileAccountForm({
   account,
   onClose,
   submittingRef,
-}: ReconcileAccountFormProps) {
+}: {
+  account: ReconciliationAccountRef
+  onClose: () => void
+  submittingRef: React.MutableRefObject<boolean>
+}) {
   const { colors } = useThemeColor()
   const { showToast } = useAlert()
   const createTransaction = useMutation(api.transactions.create)
@@ -54,12 +50,11 @@ function ReconcileAccountForm({
   const [note, setNote] = useState("Reconciliation adjustment")
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const result = computeReconciliation(account.balance, actualBalance)
-  const { isValid, delta, hasDiscrepancy, direction, absAmount } = result
+  const { isValid, delta, hasDiscrepancy, direction, absAmount } =
+    computeReconciliation(account.balance, actualBalance)
 
   const handleClose = () => {
-    if (isSubmitting) return
-    onClose()
+    if (!isSubmitting) onClose()
   }
 
   const handleSubmit = async () => {
@@ -68,12 +63,7 @@ function ReconcileAccountForm({
     submittingRef.current = true
     setIsSubmitting(true)
     try {
-      const payload = buildReconciliationPayload(
-        account,
-        delta,
-        note,
-        todayKey()
-      )
+      const payload = buildReconciliationPayload(account, delta, note, todayKey())
       await createTransaction({
         ...payload,
         accountId: payload.accountId as Id<"accounts">,
@@ -92,11 +82,7 @@ function ReconcileAccountForm({
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{
-        flex: 1,
-        backgroundColor: "rgba(0, 0, 0, 0.7)",
-        justifyContent: "flex-end",
-      }}
+      style={{ flex: 1, backgroundColor: "rgba(10,10,15,0.72)", justifyContent: "flex-end" }}
     >
       <Pressable
         disabled={isSubmitting}
@@ -108,11 +94,9 @@ function ReconcileAccountForm({
       <View
         style={{
           backgroundColor: colors.card,
-          borderTopLeftRadius: 24,
-          borderTopRightRadius: 24,
+          borderTopLeftRadius: Radii.overlay,
+          borderTopRightRadius: Radii.overlay,
           borderTopWidth: 1,
-          borderLeftWidth: 1,
-          borderRightWidth: 1,
           borderColor: colors.border,
           maxHeight: "90%",
           paddingBottom: 28,
@@ -123,110 +107,44 @@ function ReconcileAccountForm({
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
-            paddingHorizontal: 16,
-            paddingVertical: 14,
+            paddingHorizontal: 18,
+            paddingVertical: 12,
             borderBottomWidth: 1,
-            borderBottomColor: colors.border,
-            gap: 12,
+            borderBottomColor: colors.borderLight,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
-            <View
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                backgroundColor: colors.surfaceInset,
-                borderWidth: 1,
-                borderColor: colors.border,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <DynamicIcon
-                name={account.icon || "Wallet"}
-                size={18}
-                color={account.color || colors.text}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text
-                style={{
-                  fontSize: 16,
-                  fontWeight: "600",
-                  letterSpacing: -0.3,
-                  color: colors.text,
-                }}
-              >
-                Reconcile Account
-              </Text>
-              <Text
-                numberOfLines={1}
-                style={{
-                  fontSize: 12,
-                  color: colors.mutedText,
-                  marginTop: 1,
-                }}
-              >
-                {account.name} - {account.currency}
-              </Text>
-            </View>
-          </View>
-
+          <Text style={{ fontSize: 15, fontWeight: "500", color: colors.text }}>
+            Reconcile {account.name}
+          </Text>
           <TouchableOpacity
             onPress={handleClose}
             disabled={isSubmitting}
             accessibilityLabel="Close"
-            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 15,
-              backgroundColor: colors.surfaceInset,
-              alignItems: "center",
-              justifyContent: "center",
-              opacity: isSubmitting ? 0.4 : 1,
-            }}
+            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10 }}
           >
-            <X size={15} color={colors.text} />
+            <X size={16} color={colors.mutedText} />
           </TouchableOpacity>
         </View>
 
-        <ScrollView
-          contentContainerStyle={{ padding: 16, gap: 16 }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <Surface
-            inset
+        <ScrollView contentContainerStyle={{ padding: 18, gap: 16 }} keyboardShouldPersistTaps="handled">
+          <View
             style={{
+              minHeight: 44,
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              paddingHorizontal: 14,
-              paddingVertical: 12,
-              gap: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.borderLight,
             }}
           >
-            <View style={{ gap: 2, flex: 1 }}>
-              <Label>Recorded Balance</Label>
-              <Text style={{ fontSize: 12, color: colors.mutedText }}>
-                {account.name} - {account.currency}
-              </Text>
-            </View>
-            <Numeral
-              style={{
-                fontSize: 16,
-                fontWeight: "600",
-                color: colors.text,
-              }}
-            >
+            <Text style={{ fontSize: 13, color: colors.mutedText }}>Current</Text>
+            <Numeral style={{ fontSize: 13 }}>
               {formatCurrencyAmount(account.balance, account.currency)}
             </Numeral>
-          </Surface>
+          </View>
 
           <Input
-            label="Actual Statement Balance"
+            label={`Verified balance ${account.currency}`}
             keyboardType="numbers-and-punctuation"
             placeholder={String(account.balance)}
             value={actualBalance}
@@ -236,140 +154,55 @@ function ReconcileAccountForm({
             autoFocus
           />
 
-          {!hasDiscrepancy ? (
-            <Surface
-              inset
+          <View
+            style={{
+              minHeight: 44,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              borderBottomWidth: 1,
+              borderBottomColor: colors.borderLight,
+            }}
+          >
+            <Text style={{ fontSize: 13, color: colors.mutedText }}>Delta</Text>
+            <Numeral
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 10,
-                paddingHorizontal: 14,
-                paddingVertical: 12,
+                fontSize: 13,
+                color: !hasDiscrepancy
+                  ? colors.mutedText
+                  : direction === "income"
+                  ? colors.positive
+                  : colors.negative,
               }}
             >
-              <CheckCircle2 size={16} color={colors.positive} />
-              <Text
-                style={{
-                  flex: 1,
-                  fontSize: 12,
-                  lineHeight: 17,
-                  color: colors.mutedText,
-                }}
-              >
-                {isValid && delta === 0
-                  ? "Balance matches recorded balance. Zero discrepancy."
-                  : "Zero discrepancy. Enter statement balance."}
-              </Text>
-            </Surface>
-          ) : (
-            <View style={{ gap: 16 }}>
-              <Surface
-                inset
-                style={{
-                  padding: 14,
-                  gap: 10,
-                }}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 12,
-                  }}
-                >
-                  <Text style={{ fontSize: 12, color: colors.mutedText }}>
-                    Direction
-                  </Text>
-                  <Badge variant={direction === "income" ? "emerald" : "destructive"}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                      {direction === "income" ? (
-                        <ArrowUpRight size={12} color={colors.emerald} />
-                      ) : (
-                        <ArrowDownRight size={12} color={colors.destructive} />
-                      )}
-                      <Text
-                        style={{
-                          fontSize: 10,
-                          fontWeight: "600",
-                          textTransform: "uppercase",
-                          letterSpacing: 0.8,
-                          color:
-                            direction === "income"
-                              ? colors.emerald
-                              : colors.destructive,
-                        }}
-                      >
-                        {direction}
-                      </Text>
-                    </View>
-                  </Badge>
-                </View>
+              {!hasDiscrepancy
+                ? formatCurrencyAmount(0, account.currency)
+                : `${direction === "income" ? "+" : "-"}${formatCurrencyAmount(absAmount, account.currency)}`}
+            </Numeral>
+          </View>
 
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 12,
-                  }}
-                >
-                  <Text style={{ fontSize: 12, color: colors.mutedText }}>
-                    Adjustment Amount
-                  </Text>
-                  <Numeral
-                    style={{
-                      fontSize: 14,
-                      fontWeight: "600",
-                      color:
-                        direction === "income" ? colors.positive : colors.negative,
-                    }}
-                  >
-                    {direction === "income" ? "+" : "-"}
-                    {formatCurrencyAmount(absAmount, account.currency)}
-                  </Numeral>
-                </View>
-              </Surface>
+          {hasDiscrepancy ? (
+            <Input
+              label="Note"
+              value={note}
+              onChangeText={setNote}
+              editable={!isSubmitting}
+            />
+          ) : null}
 
-              <Input
-                label="Adjustment Note"
-                placeholder="Reconciliation adjustment"
-                value={note}
-                onChangeText={setNote}
-                editable={!isSubmitting}
-              />
-            </View>
-          )}
+          <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 10 }}>
+            <Button variant="ghost" onPress={handleClose} disabled={isSubmitting}>
+              Cancel
+            </Button>
+            <Button
+              onPress={() => void handleSubmit()}
+              disabled={!isValid || !hasDiscrepancy || isSubmitting}
+              loading={isSubmitting}
+            >
+              Apply
+            </Button>
+          </View>
         </ScrollView>
-
-        <View
-          style={{
-            flexDirection: "row",
-            gap: 10,
-            paddingHorizontal: 16,
-            paddingTop: 12,
-            borderTopWidth: 1,
-            borderTopColor: colors.border,
-          }}
-        >
-          <Button
-            variant="outline"
-            onPress={handleClose}
-            disabled={isSubmitting}
-            style={{ flex: 1 }}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            onPress={() => void handleSubmit()}
-            disabled={!isValid || !hasDiscrepancy || isSubmitting}
-            loading={isSubmitting}
-            style={{ flex: 1 }}
-          >
-            Reconcile Account
-          </Button>
-        </View>
       </View>
     </KeyboardAvoidingView>
   )
@@ -381,20 +214,15 @@ export function ReconcileAccountSheet({
   account,
 }: ReconcileAccountSheetProps) {
   const submittingRef = useRef(false)
-
-  if (!account) {
-    return null
-  }
+  if (!account) return null
 
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="fade"
       onRequestClose={() => {
-        if (!submittingRef.current) {
-          onClose()
-        }
+        if (!submittingRef.current) onClose()
       }}
     >
       {visible && account ? (

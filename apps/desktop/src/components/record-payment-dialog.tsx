@@ -12,10 +12,10 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DynamicIcon } from "@/components/dynamic-icon"
 import { convertCurrency, formatCurrencyAmount } from "@/lib/currency"
 import { toast } from "sonner"
-import { Wallet, Calendar, AlertCircle } from "lucide-react"
+import { Check } from "lucide-react"
+import { cn } from "@/lib/utils"
 
 export interface RecordPaymentTarget {
   _id: string
@@ -88,12 +88,11 @@ function RecordPaymentForm({
     e.preventDefault()
     const numAmount = parseFloat(amount)
     if (isNaN(numAmount) || numAmount < 0) {
-      toast.error("Please enter a valid amount")
+      toast.error("Enter a valid amount")
       return
     }
-
     if (!date) {
-      toast.error("Please enter a valid date")
+      toast.error("Select a date")
       return
     }
 
@@ -109,39 +108,32 @@ function RecordPaymentForm({
 
       toast.success(
         res.isActive
-          ? `Recorded payment for ${subscription.name}! Next renewal: ${res.nextBilling}`
-          : `Recorded final payment for ${subscription.name}! Term completed.`
+          ? `Payment saved. Next renewal ${res.nextBilling}`
+          : "Final payment saved"
       )
 
       onClose()
       onSuccess?.()
     } catch {
-      toast.error(`Failed to record payment for ${subscription.name}`)
+      toast.error("Failed to record payment")
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 py-2">
-      {/* Account to pay from */}
-      <div className="space-y-1.5">
-        <label className="text-xs font-medium flex items-center gap-1.5">
-          <Wallet className="size-3.5 text-primary" />
-          Pay from Account
-        </label>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <label className="flex flex-col gap-1.5">
+        <span className="text-[12px] text-[var(--fg-muted)]">Account</span>
         <select
           value={accountId}
           onChange={(e) => {
             const newAcc = e.target.value
             setAccountId(newAcc)
-            if (!newAcc) {
-              setLinkAccount(false)
-            } else if (newAcc === subscription.accountId) {
-              setLinkAccount(true)
-            }
+            if (!newAcc) setLinkAccount(false)
+            else if (newAcc === subscription.accountId) setLinkAccount(true)
           }}
-          className="flex h-10 w-full rounded-xl border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] px-3 text-xs outline-none focus:ring-1 focus:ring-primary"
+          className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--bg-well)] px-3 text-[13px] text-[var(--fg)]"
         >
           {activeAccounts.length === 0 ? (
             <option value="">No accounts available</option>
@@ -149,88 +141,76 @@ function RecordPaymentForm({
             <>
               {activeAccounts.map((acc) => (
                 <option key={acc._id} value={acc._id}>
-                  {acc.name} ({acc.type}) · {formatCurrencyAmount(acc.balance, acc.currency)}
+                  {acc.name} {formatCurrencyAmount(acc.balance, acc.currency)}
                 </option>
               ))}
-              <option value="">None (Record without account balance deduction)</option>
+              <option value="">None</option>
             </>
           )}
         </select>
         {selectedAccount && selectedAccount.currency !== subscription.currency && (
-          <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-            <AlertCircle className="size-3 text-warning shrink-0" />
-            Will deduct ~{formatCurrencyAmount(convertedAccountDeduction, selectedAccount.currency)} from {selectedAccount.name}
-          </p>
+          <span className="mono text-[11px] text-[var(--warn)]">
+            Deducts {formatCurrencyAmount(convertedAccountDeduction, selectedAccount.currency)} from {selectedAccount.name}
+          </span>
         )}
-      </div>
+      </label>
 
-      {/* Amount & Date grid */}
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium">
-            Amount ({subscription.currency})
-          </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[12px] text-[var(--fg-muted)]">
+            Amount {subscription.currency}
+          </span>
           <Input
-            type="number"
-            step="0.01"
-            min="0"
+            type="text"
+            inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="text-xs"
+            className="mono"
             required
           />
-        </div>
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium flex items-center gap-1">
-            <Calendar className="size-3 text-muted-foreground" />
-            Payment Date
-          </label>
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[12px] text-[var(--fg-muted)]">Date</span>
           <Input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="text-xs"
+            className="mono"
             required
           />
-        </div>
+        </label>
       </div>
 
-      {/* Link account toggle */}
       {accountId && (
-        <label className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/30 p-2.5 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={linkAccount}
-            onChange={(e) => setLinkAccount(e.target.checked)}
-            className="mt-0.5 size-4 rounded border-border text-primary focus:ring-primary cursor-pointer"
-          />
-          <div className="text-xs leading-tight">
-            <div className="font-medium text-foreground">
-              Set as default account for future renewals
-            </div>
-            <div className="text-[11px] text-muted-foreground mt-0.5">
-              Links this subscription to {selectedAccount?.name || "this account"} for automated billing commitment tracking.
-            </div>
-          </div>
-        </label>
+        <button
+          type="button"
+          onClick={() => setLinkAccount((prev) => !prev)}
+          className="flex cursor-pointer items-center gap-2.5 text-left"
+        >
+          <span
+            role="checkbox"
+            aria-checked={linkAccount}
+            className={cn(
+              "flex size-[18px] shrink-0 items-center justify-center rounded-[4px]",
+              linkAccount
+                ? "bg-[var(--signal)] text-[var(--signal-fg)]"
+                : "bg-[var(--surface)] text-transparent"
+            )}
+          >
+            <Check className="size-3" strokeWidth={2} />
+          </span>
+          <span className="text-[12px] text-[var(--fg-muted)]">
+            Use as default account for future renewals
+          </span>
+        </button>
       )}
 
-      <DialogFooter className="gap-2 sm:gap-0 mt-4">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={onClose}
-          disabled={isSubmitting}
-        >
+      <DialogFooter>
+        <Button type="button" variant="ghost" size="sm" onClick={onClose} disabled={isSubmitting}>
           Cancel
         </Button>
-        <Button
-          type="submit"
-          size="sm"
-          disabled={isSubmitting || !amount || !date}
-        >
-          {isSubmitting ? "Recording..." : "Confirm Payment"}
+        <Button type="submit" size="sm" disabled={isSubmitting || !amount || !date}>
+          {isSubmitting ? "Saving" : "Save payment"}
         </Button>
       </DialogFooter>
     </form>
@@ -251,21 +231,12 @@ export function RecordPaymentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-xl p-5">
-        <DialogHeader className="space-y-1 text-left">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="surface-inset flex size-9 shrink-0 items-center justify-center rounded-xl text-foreground shadow-none"
-            >
-              <DynamicIcon name={subscription.icon || "receipt"} className="size-5" />
-            </span>
-            <div>
-              <DialogTitle className="text-base font-medium">Record Payment</DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                {subscription.name} · {formatCurrencyAmount(subscription.price, subscription.currency)}
-              </DialogDescription>
-            </div>
-          </div>
+      <DialogContent className="max-w-md" onClose={() => onOpenChange(false)}>
+        <DialogHeader>
+          <DialogTitle>Mark {subscription.name} paid</DialogTitle>
+          <DialogDescription className="mono">
+            {formatCurrencyAmount(subscription.price, subscription.currency)}
+          </DialogDescription>
         </DialogHeader>
 
         {open && (

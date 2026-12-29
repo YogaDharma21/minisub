@@ -1,15 +1,16 @@
 import React, { useState, useMemo } from "react"
-import { View, Text, TouchableOpacity, ScrollView, Modal, TextInput } from "react-native"
+import { View, Text, TouchableOpacity, ScrollView, Modal } from "react-native"
 import { useQuery, useMutation } from "convex/react"
 import { useAuth } from "@clerk/expo"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
-import { DynamicIcon } from "@/components/dynamic-icon"
+import { Check, X } from "lucide-react-native"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Radii, Type } from "@/constants/theme"
 import { formatCurrencyAmount, convertCurrency } from "@/lib/currency"
 import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert } from "@/hooks/use-alert"
-import { Wallet, AlertCircle, Check, X } from "lucide-react-native"
 
 export interface RecordPaymentTarget {
   _id: string
@@ -83,12 +84,11 @@ function RecordPaymentSheetForm({
   const handleSubmit = async () => {
     const numAmount = parseFloat(amount)
     if (isNaN(numAmount) || numAmount < 0) {
-      showToast("Please enter a valid amount", "error")
+      showToast("Enter a valid amount", "error")
       return
     }
-
     if (!date) {
-      showToast("Please enter a valid date (YYYY-MM-DD)", "error")
+      showToast("Enter a valid date", "error")
       return
     }
 
@@ -101,34 +101,23 @@ function RecordPaymentSheetForm({
         accountId: accountId ? (accountId as Id<"accounts">) : undefined,
         linkAccount: Boolean(accountId && linkAccount),
       })
-
       showToast(
-        res.isActive
-          ? `Recorded payment for ${subscription.name}! Next renewal: ${res.nextBilling}`
-          : `Recorded final payment for ${subscription.name}! Term completed.`,
+        res.isActive ? `Payment saved, next ${res.nextBilling}` : "Final payment saved",
         "success"
       )
-
       onClose()
       onSuccess?.()
     } catch {
-      showToast(`Failed to record payment for ${subscription.name}`, "error")
+      showToast("Failed to save payment", "error")
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
-      {/* Account Selector */}
-      <View style={{ gap: 6 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Wallet size={13} color={colors.primary} />
-          <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>
-            PAY FROM ACCOUNT
-          </Text>
-        </View>
-
+    <ScrollView contentContainerStyle={{ padding: 18, gap: 16 }} keyboardShouldPersistTaps="handled">
+      <View style={{ gap: 8 }}>
+        <Text style={[Type.label, { color: colors.mutedText }]}>Account</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {activeAccounts.map((a) => {
             const isSelected = accountId === a._id
@@ -137,179 +126,97 @@ function RecordPaymentSheetForm({
                 key={a._id}
                 onPress={() => {
                   setAccountId(a._id)
-                  if (a._id === subscription.accountId) {
-                    setLinkAccount(true)
-                  } else {
-                    setLinkAccount(false)
-                  }
+                  setLinkAccount(a._id === subscription.accountId)
                 }}
                 style={{
+                  minHeight: 38,
+                  justifyContent: "center",
                   paddingHorizontal: 12,
-                  paddingVertical: 10,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: isSelected ? colors.primary : colors.border,
-                  backgroundColor: isSelected ? `${colors.primary}15` : colors.surfaceInset,
-                  minWidth: 110,
+                  paddingVertical: 8,
+                  borderRadius: Radii.control,
+                  backgroundColor: isSelected ? colors.surfaceHover : colors.well,
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: "500",
-                    color: isSelected ? colors.primary : colors.text,
-                  }}
-                >
+                <Text style={{ fontSize: 12, fontWeight: isSelected ? "500" : "400", color: isSelected ? colors.text : colors.mutedText }}>
                   {a.name}
-                </Text>
-                <Text style={{ fontSize: 10, color: colors.mutedText, textTransform: "capitalize" }}>
-                  {a.type}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: "600",
-                    color: isSelected ? colors.primary : colors.text,
-                    marginTop: 2,
-                  }}
-                >
-                  {formatCurrencyAmount(a.balance, a.currency)}
                 </Text>
               </TouchableOpacity>
             )
           })}
-
           <TouchableOpacity
             onPress={() => {
               setAccountId("")
               setLinkAccount(false)
             }}
             style={{
-              paddingHorizontal: 12,
-              paddingVertical: 10,
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: !accountId ? colors.primary : colors.border,
-              backgroundColor: !accountId ? `${colors.primary}15` : colors.surfaceInset,
+              minHeight: 38,
               justifyContent: "center",
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              borderRadius: Radii.control,
+              backgroundColor: !accountId ? colors.surfaceHover : colors.well,
             }}
           >
-            <Text
-              style={{
-                fontSize: 12,
-                fontWeight: "500",
-                color: !accountId ? colors.primary : colors.text,
-              }}
-            >
+            <Text style={{ fontSize: 12, color: !accountId ? colors.text : colors.mutedText }}>
               None
-            </Text>
-            <Text style={{ fontSize: 10, color: colors.mutedText }}>
-              No deduction
             </Text>
           </TouchableOpacity>
         </ScrollView>
 
-        {selectedAccount && selectedAccount.currency !== subscription.currency && (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
-            <AlertCircle size={12} color="#f59e0b" />
-            <Text style={{ fontSize: 11, color: colors.mutedText }}>
-              Will deduct ~{formatCurrencyAmount(convertedAccountDeduction, selectedAccount.currency)} from {selectedAccount.name}
-            </Text>
-          </View>
-        )}
+        {selectedAccount && selectedAccount.currency !== subscription.currency ? (
+          <Text style={{ fontSize: 11, color: colors.mutedText, fontVariant: ["tabular-nums"] }}>
+            Deducts about {formatCurrencyAmount(convertedAccountDeduction, selectedAccount.currency)} from {selectedAccount.name}
+          </Text>
+        ) : null}
       </View>
 
-      {/* Amount & Date */}
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>
-            AMOUNT ({subscription.currency})
-          </Text>
-          <TextInput
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="numeric"
-            placeholder="0.00"
-            placeholderTextColor={colors.mutedText}
-            style={{
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 14,
-              paddingHorizontal: 10,
-              paddingVertical: 9,
-              fontSize: 14,
-              color: colors.text,
-              backgroundColor: colors.surfaceInset,
-            }}
-          />
-        </View>
-
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>
-            PAYMENT DATE
-          </Text>
-          <TextInput
-            value={date}
-            onChangeText={setDate}
-            placeholder="YYYY-MM-DD"
-            placeholderTextColor={colors.mutedText}
-            style={{
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 14,
-              paddingHorizontal: 10,
-              paddingVertical: 9,
-              fontSize: 14,
-              color: colors.text,
-              backgroundColor: colors.surfaceInset,
-            }}
-          />
-        </View>
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <Input
+          label={`Amount ${subscription.currency}`}
+          value={amount}
+          onChangeText={setAmount}
+          keyboardType="numeric"
+          style={Type.numeral}
+          containerStyle={{ flex: 1 }}
+        />
+        <Input
+          label="Date"
+          value={date}
+          onChangeText={setDate}
+          placeholder="YYYY-MM-DD"
+          style={Type.numeral}
+          containerStyle={{ flex: 1 }}
+        />
       </View>
 
-      {/* Link account toggle */}
-      {Boolean(accountId) && (
+      {accountId ? (
         <TouchableOpacity
+          activeOpacity={0.75}
           onPress={() => setLinkAccount(!linkAccount)}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-            padding: 12,
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.surfaceInset,
-          }}
+          style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 36 }}
         >
           <View
             style={{
-              width: 20,
-              height: 20,
+              width: 18,
+              height: 18,
               borderRadius: 4,
-              borderWidth: 1,
-              borderColor: linkAccount ? colors.primary : colors.border,
-              backgroundColor: linkAccount ? colors.primary : "transparent",
+              backgroundColor: linkAccount ? colors.signal : colors.surface,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            {linkAccount && <Check size={14} color="#ffffff" />}
+            {linkAccount ? <Check size={12} color={colors.signalForeground} strokeWidth={2.5} /> : null}
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 12, fontWeight: "600", color: colors.text }}>
-              Set as default account for future renewals
-            </Text>
-            <Text style={{ fontSize: 10, color: colors.mutedText, marginTop: 1 }}>
-              Links this subscription to {selectedAccount?.name}
-            </Text>
-          </View>
+          <Text style={{ fontSize: 12, color: colors.mutedText }}>
+            Use as default account for {subscription.name}
+          </Text>
         </TouchableOpacity>
-      )}
+      ) : null}
 
-      <Button size="lg" onPress={handleSubmit} loading={loading}>
-        Confirm Payment
-      </Button>
+      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 10 }}>
+        <Button variant="ghost" onPress={onClose}>Cancel</Button>
+        <Button onPress={handleSubmit} loading={loading}>Save payment</Button>
+      </View>
     </ScrollView>
   )
 }
@@ -330,67 +237,44 @@ export function RecordPaymentSheet({
   if (!subscription) return null
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
+    <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: "rgba(10,10,15,0.72)", justifyContent: "flex-end" }}>
+        <TouchableOpacity activeOpacity={1} onPress={onClose} style={{ flex: 1 }} />
         <View
           style={{
             backgroundColor: colors.card,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
+            borderTopWidth: 1,
+            borderColor: colors.border,
+            borderTopLeftRadius: Radii.overlay,
+            borderTopRightRadius: Radii.overlay,
             maxHeight: "90%",
             paddingBottom: 28,
           }}
         >
-          {/* Header */}
           <View
             style={{
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              paddingHorizontal: 16,
-              paddingVertical: 14,
+              paddingHorizontal: 18,
+              paddingVertical: 12,
               borderBottomWidth: 1,
               borderBottomColor: colors.borderLight,
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <View
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 14,
-                  backgroundColor: colors.surfaceInset,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <DynamicIcon name={subscription.icon || "receipt"} size={16} color={colors.text} />
-              </View>
-              <View>
-                <Text style={{ fontSize: 18, fontWeight: "600", letterSpacing: -0.4, color: colors.text }}>
-                  Record Payment
-                </Text>
-                <Text style={{ fontSize: 11, color: colors.mutedText }}>
-                  {subscription.name} · {subscription.currency} {subscription.price}
-                </Text>
-              </View>
-            </View>
+            <Text style={{ fontSize: 15, fontWeight: "500", color: colors.text }}>
+              Mark {subscription.name} paid
+            </Text>
             <TouchableOpacity
               onPress={onClose}
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: 15,
-                backgroundColor: colors.surfaceInset,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
+              accessibilityLabel="Close dialog"
+              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10 }}
             >
-              <X size={15} color={colors.text} />
+              <X size={16} color={colors.mutedText} />
             </TouchableOpacity>
           </View>
 
-          {visible && (
+          {visible ? (
             <RecordPaymentSheetForm
               key={`${subscription._id}-${visible}`}
               subscription={subscription}
@@ -399,7 +283,7 @@ export function RecordPaymentSheet({
               onClose={onClose}
               onSuccess={onSuccess}
             />
-          )}
+          ) : null}
         </View>
       </View>
     </Modal>

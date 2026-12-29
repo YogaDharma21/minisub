@@ -1,5 +1,3 @@
-"use client"
-
 import { useMemo, useState } from "react"
 import { useMutation, useQuery } from "convex/react"
 import { useAuth } from "@clerk/clerk-react"
@@ -14,7 +12,6 @@ import {
 } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DynamicIcon } from "@/components/dynamic-icon"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { currencies } from "@/lib/constants"
@@ -24,7 +21,6 @@ import {
   incomeCategories,
   financeCategoryMeta,
   mapSubscriptionCategoryToFinanceCategory,
-  accountTypes,
   todayKey,
 } from "@/lib/finance"
 
@@ -41,14 +37,8 @@ export function AddTransactionSheet({
 }: AddTransactionSheetProps) {
   const { isSignedIn } = useAuth()
   const create = useMutation(api.transactions.create)
-  const accounts = useQuery(
-    api.accounts.list,
-    isSignedIn && open ? {} : "skip"
-  )
-  const subscriptions = useQuery(
-    api.subscriptions.list,
-    isSignedIn && open ? {} : "skip"
-  )
+  const accounts = useQuery(api.accounts.list, isSignedIn && open ? {} : "skip")
+  const subscriptions = useQuery(api.subscriptions.list, isSignedIn && open ? {} : "skip")
 
   const [type, setType] = useState<TransactionType>(defaultType)
   const [amount, setAmount] = useState("")
@@ -87,7 +77,7 @@ export function AddTransactionSheet({
     }
   }
 
-    const handleSelectSubscription = (subId: string) => {
+  const handleSelectSubscription = (subId: string) => {
     setSubscriptionId(subId)
     if (subId) {
       const s = subscriptions?.find((sub) => sub._id === subId)
@@ -95,8 +85,7 @@ export function AddTransactionSheet({
         if (!note) setNote(s.name)
         if (s.accountId && !accountId) setAccountId(s.accountId)
         if (s.price && !amount) setAmount(String(s.price))
-        const mappedCat = mapSubscriptionCategoryToFinanceCategory(s.category)
-        setCategory(mappedCat)
+        setCategory(mapSubscriptionCategoryToFinanceCategory(s.category))
       }
     }
   }
@@ -104,25 +93,25 @@ export function AddTransactionSheet({
   const handleSubmit = async () => {
     const parsed = parseFloat(amount)
     if (isNaN(parsed) || parsed <= 0) {
-      toast.error("Please enter a valid amount")
+      toast.error("Enter a valid amount")
       return
     }
     if (!date) {
-      toast.error("Please select a date")
+      toast.error("Select a date")
       return
     }
     if (!accountId) {
-      toast.error("Please select an account")
+      toast.error("Select an account")
       return
     }
     if (type === "transfer" && (!toAccountId || accountId === toAccountId)) {
-      toast.error("Pick two different accounts for a transfer")
+      toast.error("Select two different accounts")
       return
     }
     setIsSaving(true)
     try {
       const accountCurrency =
-        accounts?.find((a) => a._id === accountId)?.currency || "IDR"
+        accounts?.find((a) => a._id === accountId)?.currency || currencies[0]?.value || "IDR"
       await create({
         type,
         amount: parsed,
@@ -131,26 +120,28 @@ export function AddTransactionSheet({
         date,
         note: note || undefined,
         accountId: accountId as Id<"accounts">,
-        toAccountId:
-          type === "transfer"
-            ? (toAccountId as Id<"accounts">)
-            : undefined,
-        subscriptionId:
-          subscriptionId ? (subscriptionId as Id<"subscriptions">) : undefined,
+        toAccountId: type === "transfer" ? (toAccountId as Id<"accounts">) : undefined,
+        subscriptionId: subscriptionId ? (subscriptionId as Id<"subscriptions">) : undefined,
         icon: activeCategory.icon,
         color: activeCategory.color,
       })
       toast.success(
-        type === "income" ? "Income added" : type === "transfer" ? "Transfer recorded" : "Expense added"
+        type === "income" ? "Income saved" : type === "transfer" ? "Transfer saved" : "Expense saved"
       )
       resetForm()
       onOpenChange(false)
     } catch {
-      toast.error("Failed to save transaction")
+      toast.error("Failed to save entry")
     } finally {
       setIsSaving(false)
     }
   }
+
+  const types: Array<{ value: TransactionType; label: string }> = [
+    { value: "expense", label: "Expense" },
+    { value: "income", label: "Income" },
+    { value: "transfer", label: "Transfer" },
+  ]
 
   return (
     <Sheet
@@ -160,187 +151,154 @@ export function AddTransactionSheet({
         onOpenChange(o)
       }}
     >
-      <SheetContent className="max-h-[90vh] overflow-hidden flex flex-col">
-        <SheetHeader className="flex-row items-center justify-between border-b border-border p-4">
-          <SheetTitle>Add Transaction</SheetTitle>
-          <Button
-            variant="ghost"
-            size="icon-sm"
+      <SheetContent className="flex flex-col p-0">
+        <SheetHeader className="mb-0 flex-row items-center justify-between px-5 py-4">
+          <SheetTitle>New entry</SheetTitle>
+          <button
+            type="button"
+            aria-label="Close panel"
             onClick={() => {
               resetForm()
               onOpenChange(false)
             }}
+            className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[var(--fg-muted)] hover:bg-[var(--surface)] hover:text-[var(--fg)]"
           >
-            <X className="size-4" />
-          </Button>
+            <X className="size-4" strokeWidth={1.5} />
+          </button>
         </SheetHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
-          <div className="grid grid-cols-3 gap-1 rounded-full border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] p-1">
-            {(
-              [
-                { value: "expense", label: "Expense" },
-                { value: "income", label: "Income" },
-                { value: "transfer", label: "Transfer" },
-              ] as Array<{ value: TransactionType; label: string }>
-            ).map((t) => (
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 flex flex-col gap-4">
+          <div className="flex items-center gap-4">
+            {types.map((t) => (
               <button
                 key={t.value}
                 type="button"
                 onClick={() => handleTypeChange(t.value)}
-                className={cn(
-                  "rounded-full py-2 text-xs font-medium transition-all cursor-pointer",
-                  type === t.value
-                    ? t.value === "income"
-                      ? "bg-positive text-background shadow-none"
-                      : t.value === "transfer"
-                        ? "bg-foreground text-background shadow-none"
-                        : "bg-foreground text-background shadow-none"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
+                aria-pressed={type === t.value}
+                className="inline-tab"
               >
                 {t.label}
               </button>
             ))}
           </div>
 
-          <div className="space-y-2">
-            <label className="label">Amount</label>
-            <div className="flex items-center gap-2">
-              <Input
-                type="number"
-                placeholder="0.00"
-                step="0.01"
-                min="0"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="numeral text-lg font-medium h-12"
-                inputMode="decimal"
-              />
-              <span className="text-xs font-medium text-muted-foreground shrink-0 w-10 text-right">
-                {accounts?.find((a) => a._id === accountId)?.currency || currencies[0]?.value}
-              </span>
-            </div>
-          </div>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-[var(--fg-muted)]">
+              Amount {accounts?.find((a) => a._id === accountId)?.currency || "IDR"}
+            </span>
+            <Input
+              type="text"
+              inputMode="decimal"
+              placeholder="85000"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="mono"
+            />
+          </label>
 
           {type !== "transfer" && (
-            <div className="space-y-2">
-              <label className="label">Category</label>
-              <div className="grid grid-cols-4 gap-2">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Category</span>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--bg-well)] px-3 text-[13px] text-[var(--fg)]"
+              >
                 {categoryOptions.map((c) => (
-                  <button
-                    key={c.value}
-                    type="button"
-                    onClick={() => setCategory(c.value)}
-                    className={cn(
-                      "flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 transition-all cursor-pointer",
-                      category === c.value
-                        ? "border-foreground bg-[color-mix(in_oklab,var(--foreground)_6%,transparent)] shadow-none"
-                        : "border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] hover:border-foreground/30"
-                    )}
-                  >
-                    <span className="flex size-8 items-center justify-center rounded-full bg-muted text-foreground">
-                      <DynamicIcon name={c.icon} className="size-4" />
-                    </span>
-                    <span className="text-[10px] font-medium leading-tight text-center">
-                      {c.label}
-                    </span>
-                  </button>
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
                 ))}
-              </div>
-            </div>
+              </select>
+            </label>
           )}
 
           <div className={cn("grid gap-3", type === "transfer" ? "grid-cols-2" : "grid-cols-1")}>
-            <div className="space-y-2">
-              <label className="label">
-                {type === "transfer" ? "From Account" : "Account"}
-              </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">
+                {type === "transfer" ? "From account" : "Account"}
+              </span>
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
-                className="flex h-10 w-full rounded-xl border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] px-3 text-sm"
+                className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--bg-well)] px-3 text-[13px] text-[var(--fg)]"
               >
                 <option value="">Select account</option>
                 {accounts?.map((a) => (
                   <option key={a._id} value={a._id}>
-                    {a.name} · {a.currency}
+                    {a.name} {a.currency}
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
+
             {type === "transfer" && (
-              <div className="space-y-2">
-                <label className="label">To Account</label>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12px] text-[var(--fg-muted)]">To account</span>
                 <select
                   value={toAccountId}
                   onChange={(e) => setToAccountId(e.target.value)}
-                  className="flex h-10 w-full rounded-xl border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] px-3 text-sm"
+                  className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--bg-well)] px-3 text-[13px] text-[var(--fg)]"
                 >
                   <option value="">Select destination</option>
                   {accounts
                     ?.filter((a) => a._id !== accountId)
                     .map((a) => (
                       <option key={a._id} value={a._id}>
-                        {a.name} · {a.currency}
+                        {a.name} {a.currency}
                       </option>
                     ))}
                 </select>
-              </div>
+              </label>
             )}
           </div>
 
           {type === "expense" && subscriptions && subscriptions.length > 0 && (
-            <div className="space-y-2">
-              <label className="label">Link Subscription (Optional)</label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Link bill</span>
               <select
                 value={subscriptionId}
                 onChange={(e) => handleSelectSubscription(e.target.value)}
-                className="flex h-10 w-full rounded-xl border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] px-3 text-sm"
+                className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--bg-well)] px-3 text-[13px] text-[var(--fg)]"
               >
-                <option value="">None (Standalone Expense)</option>
+                <option value="">None</option>
                 {subscriptions.map((s) => (
                   <option key={s._id} value={s._id}>
-                    {s.name} ({s.currency} {s.price})
+                    {s.name} {s.currency} {s.price}
                   </option>
                 ))}
               </select>
-            </div>
-          )}
-
-          {accounts !== undefined && accounts.length === 0 && (
-            <p className="text-[11px] text-muted-foreground">
-              Tip: create an account under Accounts to track balances per wallet, bank, or card. ({accountTypes.length} account types supported.)
-            </p>
+            </label>
           )}
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <label className="label">Date</label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Date</span>
               <Input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
+                className="mono"
               />
-            </div>
-            <div className="space-y-2">
-              <label className="label">Note (Optional)</label>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Note</span>
               <Input
-                placeholder={type === "income" ? "e.g. March salary" : "e.g. Lunch with team"}
+                placeholder="Warung lunch"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
-            </div>
+            </label>
           </div>
         </div>
 
-        <div className="shrink-0 border-t border-border p-4">
+        <div className="shrink-0 border-t border-[var(--border-subtle)] px-5 py-4">
           <Button
-            className="h-10 w-full cursor-pointer font-medium"
+            className="w-full"
             onClick={handleSubmit}
             disabled={isSaving || !amount || !date || !accountId || (type === "transfer" && !toAccountId)}
           >
-            {isSaving ? "Saving..." : type === "income" ? "Add Income" : type === "transfer" ? "Record Transfer" : "Add Expense"}
+            {isSaving ? "Saving" : "Save entry"}
           </Button>
         </div>
       </SheetContent>

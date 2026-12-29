@@ -11,11 +11,9 @@ import {
 } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DynamicIcon } from "@/components/dynamic-icon"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { expenseCategories, financeCategoryMeta, currentMonthKey } from "@/lib/finance"
 import { toast } from "sonner"
-import { cn } from "@/lib/utils"
 
 interface AddBudgetSheetProps {
   open: boolean
@@ -46,7 +44,7 @@ export function AddBudgetSheet({ open, onOpenChange }: AddBudgetSheetProps) {
   const handleSave = async () => {
     const parsed = parseFloat(amount)
     if (isNaN(parsed) || parsed <= 0) {
-      toast.error("Please enter a valid budget amount")
+      toast.error("Enter a valid cap")
       return
     }
     setIsSaving(true)
@@ -76,61 +74,61 @@ export function AddBudgetSheet({ open, onOpenChange }: AddBudgetSheetProps) {
         onOpenChange(o)
       }}
     >
-      <SheetContent className="max-h-[90vh] overflow-hidden flex flex-col">
-        <SheetHeader className="flex-row items-center justify-between border-b border-border p-4">
-          <SheetTitle>Set Budget</SheetTitle>
-          <Button
-            variant="ghost"
-            size="icon-sm"
+      <SheetContent className="flex flex-col p-0">
+        <SheetHeader className="mb-0 flex-row items-center justify-between px-5 py-4">
+          <SheetTitle>Set budget</SheetTitle>
+          <button
+            type="button"
+            aria-label="Close panel"
             onClick={() => {
               resetForm()
               onOpenChange(false)
             }}
+            className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[var(--fg-muted)] hover:bg-[var(--surface)] hover:text-[var(--fg)]"
           >
-            <X className="size-4" />
-          </Button>
+            <X className="size-4" strokeWidth={1.5} />
+          </button>
         </SheetHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Category</label>
-            <div className="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-0.5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 flex flex-col gap-4">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-[var(--fg-muted)]">Category</span>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--bg-well)] px-3 text-[13px] text-[var(--fg)]"
+            >
               {categoryOptions.map((c) => (
-                <button
-                  key={c.value}
-                  type="button"
-                  onClick={() => setCategory(c.value)}
-                  className={cn(
-                    "flex items-center gap-2 rounded-xl border-2 p-2 text-left transition-all cursor-pointer",
-                    category === c.value
-                      ? "border-foreground bg-muted"
-                      : "border-border hover:border-foreground/40"
-                  )}
-                >
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
-                    <DynamicIcon name={c.icon} className="size-3.5" />
-                  </span>
-                  <span className="text-[11px] font-medium leading-tight">{c.label}</span>
-                </button>
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
               ))}
-            </div>
-          </div>
+            </select>
+          </label>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Monthly Cap ({primaryCurrency})</label>
-            <div className="flex items-center gap-2">
-              <Input
-                type="number"
-                placeholder={`Monthly cap in ${primaryCurrency}`}
-                step="0.01"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-              <Button onClick={handleSave} disabled={isSaving || !amount} className="cursor-pointer shrink-0">
-                {isSaving ? "Saving..." : "Set"}
-              </Button>
-            </div>
-          </div>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-[var(--fg-muted)]">
+              Monthly cap {primaryCurrency}
+            </span>
+            <Input
+              type="text"
+              inputMode="decimal"
+              placeholder="1000000"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="mono"
+            />
+          </label>
+        </div>
+
+        <div className="shrink-0 border-t border-[var(--border-subtle)] px-5 py-4">
+          <Button
+            className="w-full"
+            onClick={handleSave}
+            disabled={isSaving || !amount}
+          >
+            {isSaving ? "Saving" : "Save budget"}
+          </Button>
         </div>
       </SheetContent>
     </Sheet>

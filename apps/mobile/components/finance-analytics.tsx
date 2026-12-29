@@ -1,15 +1,16 @@
 import React, { useMemo } from "react"
 import { View, Text } from "react-native"
-import Svg, { Rect } from "react-native-svg"
+import Svg, { Line, Rect, Text as SvgText } from "react-native-svg"
+import { Radii } from "@/constants/theme"
 import { convertCurrency, formatCurrencyAmount } from "@/lib/currency"
 import {
   financeCategoryMeta,
   shortMonthLabel,
   monthKeyOf,
+  monthLabel,
 } from "@/constants/finance"
 import { useThemeColor } from "@/hooks/use-theme-color"
-import { DynamicIcon } from "@/components/dynamic-icon"
-import { Label, Numeral, Surface } from "@/components/ui/surface"
+import { Numeral } from "@/components/ui/surface"
 
 interface FinanceAnalyticsProps {
   transactions: {
@@ -25,9 +26,11 @@ interface FinanceAnalyticsProps {
   rates?: Record<string, number>
 }
 
-const BAR_W = 300
-const BAR_H = 170
-const PAD = 28
+const CHART_W = 360
+const CHART_H = 176
+const BASELINE_Y = 148
+const MIDLINE_Y = 82
+const MAX_BAR_H = 128
 
 export function FinanceAnalytics({
   transactions,
@@ -48,7 +51,11 @@ export function FinanceAnalytics({
         if (t.type === "income") income += converted
         else if (t.type === "expense") expense += converted
       }
-      return { month: shortMonthLabel(m), income: Math.round(income), expense: Math.round(expense) }
+      return {
+        month: shortMonthLabel(m),
+        income: Math.round(income),
+        expense: Math.round(expense),
+      }
     })
   }, [transactions, months, primaryCurrency, rates])
 
@@ -63,148 +70,193 @@ export function FinanceAnalytics({
     return Object.entries(totals)
       .map(([category, value]) => {
         const meta = financeCategoryMeta(category)
-        return { name: meta.label, icon: meta.icon, value: Math.round(value), color: meta.color }
+        return { name: meta.label, value: Math.round(value) }
       })
       .sort((a, b) => b.value - a.value)
   }, [transactions, currentMonth, primaryCurrency, rates])
 
-  const total = categoryData.reduce((s, c) => s + c.value, 0)
+  const totalSpent = categoryData.reduce((s, c) => s + c.value, 0)
+  const maxCat = Math.max(1, categoryData[0]?.value ?? 1)
   const hasFlow = cashFlow.some((d) => d.income > 0 || d.expense > 0)
-
-  if (!hasFlow && categoryData.length === 0) return null
-
   const maxVal = Math.max(1, ...cashFlow.flatMap((d) => [d.income, d.expense]))
-  const slotW = (BAR_W - PAD * 2) / Math.max(1, cashFlow.length)
-  const barW = Math.min(14, slotW / 3)
+  const slotW = (CHART_W - 24) / Math.max(1, cashFlow.length)
+  const barW = 10
 
   return (
-    <View style={{ gap: 12 }}>
-      {hasFlow ? (
-        <Surface style={{ padding: 18, gap: 12 }}>
-          <View style={{ gap: 3 }}>
-            <Text style={{ fontSize: 15, fontWeight: "500", letterSpacing: -0.2, color: colors.text }}>
-              Cash flow
-            </Text>
-            <Label>Last {months.length} months</Label>
-          </View>
+    <View style={{ gap: 36 }}>
+      <View style={{ gap: 6 }}>
+        <Text style={{ fontSize: 12, fontWeight: "500", color: colors.mutedText }}>
+          Total spent, {monthLabel(currentMonth)}
+        </Text>
+        <Numeral
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={{
+            fontSize: 32,
+            fontWeight: "400",
+            letterSpacing: -0.8,
+            lineHeight: 36,
+          }}
+        >
+          {formatCurrencyAmount(totalSpent, primaryCurrency)}
+        </Numeral>
+      </View>
 
-          <Svg width="100%" height={BAR_H} viewBox={`0 0 ${BAR_W} ${BAR_H}`}>
-            {cashFlow.map((d, i) => {
-              const cx = PAD + slotW * i + slotW / 2
-              const incomeH = ((BAR_H - PAD - 20) * d.income) / maxVal
-              const expenseH = ((BAR_H - PAD - 20) * d.expense) / maxVal
-              return (
-                <React.Fragment key={d.month}>
-                  <Rect
-                    x={cx - barW - 1}
-                    y={BAR_H - 20 - incomeH}
-                    width={barW}
-                    height={Math.max(1, incomeH)}
-                    rx={3}
-                    fill={colors.positive}
-                  />
-                  <Rect
-                    x={cx + 1}
-                    y={BAR_H - 20 - expenseH}
-                    width={barW}
-                    height={Math.max(1, expenseH)}
-                    rx={3}
-                    fill={colors.negative}
-                  />
-                </React.Fragment>
-              )
-            })}
-          </Svg>
+      <View style={{ gap: 14 }}>
+        <Text style={{ fontSize: 12, fontWeight: "500", color: colors.mutedText }}>
+          Income vs expenses
+        </Text>
 
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "center",
-              gap: 16,
-              borderTopWidth: 1,
-              borderTopColor: colors.border,
-              paddingTop: 10,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.positive }} />
-              <Text style={{ fontSize: 11, color: colors.mutedText }}>Income</Text>
-            </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.negative }} />
-              <Text style={{ fontSize: 11, color: colors.mutedText }}>Expenses</Text>
-            </View>
-          </View>
-        </Surface>
-      ) : null}
+        {hasFlow ? (
+          <>
+            <Svg width="100%" height={CHART_H} viewBox={`0 0 ${CHART_W} ${CHART_H}`}>
+              <Line
+                x1={12}
+                y1={BASELINE_Y}
+                x2={CHART_W - 12}
+                y2={BASELINE_Y}
+                stroke={colors.border}
+                strokeWidth={1}
+              />
+              <Line
+                x1={12}
+                y1={MIDLINE_Y}
+                x2={CHART_W - 12}
+                y2={MIDLINE_Y}
+                stroke={colors.borderLight}
+                strokeWidth={1}
+              />
+              {cashFlow.map((d, i) => {
+                const cx = 12 + slotW * i + slotW / 2
+                const incH = (d.income / maxVal) * MAX_BAR_H
+                const expH = (d.expense / maxVal) * MAX_BAR_H
+                return (
+                  <React.Fragment key={`${d.month}-${i}`}>
+                    <Rect
+                      x={cx - barW - 2}
+                      y={BASELINE_Y - incH}
+                      width={barW}
+                      height={Math.max(incH > 0 ? 2 : 0, incH)}
+                      rx={Radii.cell}
+                      fill={colors.signal}
+                    />
+                    <Rect
+                      x={cx + 2}
+                      y={BASELINE_Y - expH}
+                      width={barW}
+                      height={Math.max(expH > 0 ? 2 : 0, expH)}
+                      rx={Radii.cell}
+                      fill={colors.pigment}
+                    />
+                    <SvgText
+                      x={cx}
+                      y={CHART_H - 8}
+                      textAnchor="middle"
+                      fill={colors.mutedText}
+                      fontSize={11}
+                    >
+                      {d.month}
+                    </SvgText>
+                  </React.Fragment>
+                )
+              })}
+            </Svg>
 
-      {categoryData.length > 0 ? (
-        <Surface style={{ padding: 18, gap: 14 }}>
-          <View style={{ gap: 3 }}>
-            <Text style={{ fontSize: 15, fontWeight: "500", letterSpacing: -0.2, color: colors.text }}>
-              Where money went
-            </Text>
-            <Label>This month by category</Label>
-          </View>
-
-          {categoryData.slice(0, 8).map((cat) => {
-            const pct = total > 0 ? (cat.value / total) * 100 : 0
-            return (
-              <View key={cat.name} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <View
                   style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 999,
-                    backgroundColor: colors.surfaceInset,
-                    borderWidth: 1,
-                    borderColor: colors.border,
+                    width: 10,
+                    height: 3,
+                    borderRadius: Radii.cell,
+                    backgroundColor: colors.signal,
+                  }}
+                />
+                <Text style={{ fontSize: 12, color: colors.mutedText }}>Income</Text>
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <View
+                  style={{
+                    width: 10,
+                    height: 3,
+                    borderRadius: Radii.cell,
+                    backgroundColor: colors.pigment,
+                  }}
+                />
+                <Text style={{ fontSize: 12, color: colors.mutedText }}>Expenses</Text>
+              </View>
+            </View>
+          </>
+        ) : (
+          <Text style={{ fontSize: 13, color: colors.mutedText }}>
+            No cash flow data yet
+          </Text>
+        )}
+      </View>
+
+      <View style={{ gap: 6 }}>
+        <Text style={{ fontSize: 12, fontWeight: "500", color: colors.mutedText, paddingBottom: 6 }}>
+          By category
+        </Text>
+
+        {categoryData.length === 0 ? (
+          <Text style={{ fontSize: 13, color: colors.mutedText, paddingVertical: 10 }}>
+            No expenses this month
+          </Text>
+        ) : (
+          categoryData.map((cat) => {
+            const widthPct = Math.max(3, Math.round((cat.value / maxCat) * 100))
+            return (
+              <View
+                key={cat.name}
+                style={{
+                  paddingVertical: 12,
+                  gap: 8,
+                  borderBottomWidth: 1,
+                  borderBottomColor: colors.borderLight,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
                     alignItems: "center",
-                    justifyContent: "center",
+                    gap: 12,
                   }}
                 >
-                  <DynamicIcon name={cat.icon} size={14} color={colors.mutedText} />
+                  <Text
+                    numberOfLines={1}
+                    style={{ fontSize: 14, color: colors.text, flex: 1 }}
+                  >
+                    {cat.name}
+                  </Text>
+                  <Numeral style={{ fontSize: 13 }}>
+                    {formatCurrencyAmount(cat.value, primaryCurrency)}
+                  </Numeral>
                 </View>
-                <View style={{ flex: 1, gap: 6 }}>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-                    <Text
-                      numberOfLines={1}
-                      style={{ fontSize: 12, color: colors.text, flex: 1 }}
-                    >
-                      {cat.name}
-                    </Text>
-                    <Numeral style={{ fontSize: 11, color: colors.mutedText }}>
-                      {formatCurrencyAmount(cat.value, primaryCurrency)}
-                    </Numeral>
-                  </View>
+
+                <View
+                  style={{
+                    height: 3,
+                    borderRadius: Radii.cell,
+                    backgroundColor: colors.surfaceHover,
+                    overflow: "hidden",
+                  }}
+                >
                   <View
                     style={{
-                      height: 3,
-                      borderRadius: 999,
-                      backgroundColor: colors.surfaceInset,
-                      overflow: "hidden",
+                      height: "100%",
+                      width: `${widthPct}%`,
+                      borderRadius: Radii.cell,
+                      backgroundColor: colors.signal,
                     }}
-                  >
-                    <View
-                      style={{ height: "100%", width: `${pct}%`, backgroundColor: cat.color }}
-                    />
-                  </View>
+                  />
                 </View>
-                <Text
-                  style={{
-                    fontSize: 11,
-                    color: colors.mutedText,
-                    width: 34,
-                    textAlign: "right",
-                  }}
-                >
-                  {pct.toFixed(0)}%
-                </Text>
               </View>
             )
-          })}
-        </Surface>
-      ) : null}
+          })
+        )}
+      </View>
     </View>
   )
 }

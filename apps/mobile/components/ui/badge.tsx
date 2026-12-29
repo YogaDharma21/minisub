@@ -2,6 +2,8 @@ import React from "react"
 import { View, Text, StyleProp, ViewStyle, TextStyle } from "react-native"
 import { useThemeColor } from "@/hooks/use-theme-color"
 
+import { Radii } from "@/constants/theme"
+
 export interface BadgeProps {
   children: React.ReactNode
   variant?: "default" | "secondary" | "outline" | "emerald" | "amber" | "blue" | "destructive"
@@ -21,58 +23,38 @@ export function Badge({
     switch (variant) {
       case "emerald":
         return {
-          container: {
-            backgroundColor: colors.emeraldBackground,
-            borderColor: colors.border,
-            borderWidth: 1,
-          },
+          container: { backgroundColor: colors.emeraldBackground },
           text: { color: colors.emerald, fontWeight: "500" },
         }
       case "amber":
         return {
-          container: {
-            backgroundColor: colors.amberBackground,
-            borderColor: colors.border,
-            borderWidth: 1,
-          },
+          container: { backgroundColor: colors.amberBackground },
           text: { color: colors.amber, fontWeight: "500" },
         }
       case "blue":
         return {
-          container: {
-            backgroundColor: colors.blueBackground,
-            borderColor: colors.border,
-            borderWidth: 1,
-          },
-          text: { color: colors.blue, fontWeight: "500" },
+          container: { backgroundColor: colors.blueBackground },
+          text: { color: colors.signal, fontWeight: "500" },
         }
       case "destructive":
         return {
-          container: {
-            backgroundColor: colors.destructiveBackground,
-            borderColor: colors.border,
-            borderWidth: 1,
-          },
+          container: { backgroundColor: colors.destructiveBackground },
           text: { color: colors.destructive, fontWeight: "500" },
         }
       case "secondary":
         return {
-          container: { backgroundColor: colors.surfaceInset },
+          container: { backgroundColor: colors.surface },
           text: { color: colors.mutedText, fontWeight: "500" },
         }
       case "outline":
         return {
-          container: {
-            backgroundColor: "transparent",
-            borderColor: colors.border,
-            borderWidth: 1,
-          },
+          container: { backgroundColor: colors.well },
           text: { color: colors.mutedText, fontWeight: "500" },
         }
       default:
         return {
-          container: { backgroundColor: colors.primary },
-          text: { color: colors.primaryForeground, fontWeight: "500" },
+          container: { backgroundColor: colors.pigment },
+          text: { color: colors.pigmentForeground, fontWeight: "500" },
         }
     }
   }
@@ -85,7 +67,7 @@ export function Badge({
         {
           paddingHorizontal: 8,
           paddingVertical: 3,
-          borderRadius: 999,
+          borderRadius: Radii.control,
           alignSelf: "flex-start",
           alignItems: "center",
           justifyContent: "center",
@@ -98,10 +80,9 @@ export function Badge({
         <Text
           style={[
             {
-              fontSize: 9,
+              fontSize: 11,
               fontWeight: "500",
-              textTransform: "uppercase",
-              letterSpacing: 0.8,
+              letterSpacing: 0,
             },
             s.text,
             textStyle,

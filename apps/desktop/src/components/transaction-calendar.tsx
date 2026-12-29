@@ -1,10 +1,6 @@
 import { useMemo } from "react"
-import { ChevronRight } from "lucide-react"
-import { DynamicIcon } from "@/components/dynamic-icon"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { convertCurrency, formatCurrencyAmount } from "@/lib/currency"
-import { financeCategoryMeta } from "@/lib/finance"
-import { cn } from "@/lib/utils"
 
 interface TransactionCalendarProps {
   transactions: Array<{
@@ -31,7 +27,7 @@ export function TransactionCalendar({ transactions, onViewAll }: TransactionCale
       label: string
       income: number
       expense: number
-      items: TransactionCalendarProps["transactions"]
+      count: number
     }> = []
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
@@ -46,10 +42,10 @@ export function TransactionCalendar({ transactions, onViewAll }: TransactionCale
       }
       days.push({
         date: key,
-        label: d.toLocaleDateString("en-US", { weekday: "short", month: "numeric", day: "numeric" }),
+        label: key,
         income,
         expense,
-        items,
+        count: items.length,
       })
     }
     return days
@@ -58,81 +54,53 @@ export function TransactionCalendar({ transactions, onViewAll }: TransactionCale
   const maxFlow = Math.max(1, ...dailyTotals.map((d) => d.income + d.expense))
 
   return (
-    <div className="surface">
-      <div className="flex items-center justify-between border-b border-border p-4">
-        <div>
-          <h3 className="text-sm font-medium">Daily Cash Flow · Last 7 Days</h3>
-          <p className="text-xs text-muted-foreground">
-            Logged income and expenses per day
-          </p>
-        </div>
-        <button
-          onClick={onViewAll}
-          className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-        >
-          All <ChevronRight className="size-3.5" />
-        </button>
+    <section className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="label">Last 7 days</h2>
+        {onViewAll && (
+          <button
+            type="button"
+            onClick={onViewAll}
+            className="cursor-pointer text-[12px] text-[var(--fg-muted)] hover:text-[var(--fg)]"
+          >
+            Ledger
+          </button>
+        )}
       </div>
-      <div className="p-4 space-y-3">
+
+      <div className="flex flex-col">
         {dailyTotals.map((d) => (
-          <div key={d.date}>
-            <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-medium">{d.label}</span>
-              <span className="text-muted-foreground">
-                {d.items.length === 0 ? (
-                  "—"
+          <div key={d.date} className="zen-row-compact flex-col items-stretch gap-2">
+            <div className="flex items-center justify-between gap-3 text-[12px]">
+              <span className="mono text-[var(--fg-muted)]">{d.label}</span>
+              <span className="mono flex gap-3 text-[var(--fg-subtle)]">
+                {d.count === 0 ? (
+                  <span>None</span>
                 ) : (
                   <>
-                    <span className="text-positive font-medium">
-                      +{formatCurrencyAmount(d.income, primaryCurrency)}
-                    </span>{" "}
-                    <span className="text-negative font-medium">
-                      -{formatCurrencyAmount(d.expense, primaryCurrency)}
+                    <span className="text-[var(--ok)]">
+                      In {formatCurrencyAmount(d.income, primaryCurrency)}
+                    </span>
+                    <span className="text-[var(--fg)]">
+                      Out {formatCurrencyAmount(d.expense, primaryCurrency)}
                     </span>
                   </>
                 )}
               </span>
             </div>
-            <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted">
+            <div className="flex h-[3px] gap-0.5 overflow-hidden rounded-[2px] bg-[var(--active)]">
               <div
-                className="h-full bg-positive transition-all"
+                className="h-full bg-[var(--signal)]"
                 style={{ width: `${((d.income / maxFlow) * 100).toFixed(1)}%` }}
               />
               <div
-                className="h-full bg-negative transition-all"
+                className="h-full bg-[var(--pigment)]"
                 style={{ width: `${((d.expense / maxFlow) * 100).toFixed(1)}%` }}
               />
             </div>
-            {d.items.length > 0 && (
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {d.items.slice(0, 6).map((t) => {
-                  const meta = financeCategoryMeta(t.category)
-                  return (
-                    <span
-                      key={t._id}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] px-2 py-0.5 text-[10px] font-medium"
-                      )}
-                      title={`${t.note || meta.label} · ${t.date}`}
-                    >
-                      <DynamicIcon
-                        name={t.icon || meta.icon}
-                        className="size-3 text-foreground"
-                      />
-                      <span className="max-w-24 truncate">{t.note || meta.label}</span>
-                    </span>
-                  )
-                })}
-                {d.items.length > 6 && (
-                  <span className="text-[10px] text-muted-foreground">
-                    +{d.items.length - 6} more
-                  </span>
-                )}
-              </div>
-            )}
           </div>
         ))}
       </div>
-    </div>
+    </section>
   )
 }

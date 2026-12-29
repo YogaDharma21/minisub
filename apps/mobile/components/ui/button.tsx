@@ -9,6 +9,8 @@ import {
 } from "react-native"
 import { useThemeColor } from "@/hooks/use-theme-color"
 
+import { Radii } from "@/constants/theme"
+
 export interface ButtonProps {
   children: React.ReactNode
   onPress?: () => void
@@ -37,63 +39,53 @@ export function Button({
   const getContainerStyle = (): ViewStyle => {
     const sizeStyle: ViewStyle =
       size === "sm"
-        ? { paddingHorizontal: 12, paddingVertical: 6, minHeight: 34 }
+        ? { paddingHorizontal: 12, paddingVertical: 8, minHeight: 36 }
         : size === "lg"
-          ? { paddingHorizontal: 20, paddingVertical: 14, minHeight: 48 }
-          : { paddingHorizontal: 16, paddingVertical: 10, minHeight: 42 }
+          ? { paddingHorizontal: 20, paddingVertical: 12, minHeight: 44 }
+          : { paddingHorizontal: 14, paddingVertical: 10, minHeight: 44 }
 
     const variantStyle: ViewStyle =
       variant === "primary"
-        ? { backgroundColor: colors.primary }
+        ? { backgroundColor: colors.stone }
         : variant === "secondary"
-          ? {
-              backgroundColor: colors.surfaceInset,
-              borderColor: colors.border,
-            }
+          ? { backgroundColor: colors.surface }
           : variant === "outline"
             ? {
                 backgroundColor: "transparent",
+                borderWidth: 1,
                 borderColor: colors.border,
               }
             : variant === "destructive"
-              ? {
-                  backgroundColor: colors.destructiveBackground,
-                  borderColor: colors.border,
-                }
-              : {
-                  backgroundColor: "transparent",
-                  borderWidth: 0,
-                }
+              ? { backgroundColor: colors.destructiveBackground }
+              : { backgroundColor: "transparent" }
 
     return {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: 999,
+      borderRadius: Radii.control,
       gap: 8,
-      borderWidth: 1,
-      borderColor: "transparent",
       ...sizeStyle,
       ...variantStyle,
-      ...(disabled || loading ? { opacity: 0.5 } : {}),
+      ...(disabled || loading ? { opacity: 0.45 } : {}),
     }
   }
 
   const getTextStyle = (): TextStyle => {
-    const fontSize = size === "sm" ? 12 : size === "lg" ? 15 : 13
+    const fontSize = size === "sm" ? 12 : size === "lg" ? 13 : 12
     const color =
       variant === "primary"
-        ? colors.primaryForeground
+        ? colors.stoneForeground
         : variant === "secondary" || variant === "outline" || variant === "ghost"
           ? colors.text
           : colors.destructive
 
-    return { fontWeight: "600", letterSpacing: -0.1, fontSize, color }
+    return { fontWeight: variant === "primary" ? "600" : "500", letterSpacing: 0, fontSize, color }
   }
 
   return (
     <TouchableOpacity
-      activeOpacity={0.7}
+      activeOpacity={0.75}
       onPress={onPress}
       disabled={disabled || loading}
       style={[getContainerStyle(), style]}
@@ -102,7 +94,7 @@ export function Button({
         <ActivityIndicator
           size="small"
           color={
-            variant === "primary" ? colors.primaryForeground : colors.text
+            variant === "primary" ? colors.stoneForeground : colors.text
           }
         />
       ) : (

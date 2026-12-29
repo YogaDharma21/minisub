@@ -7,7 +7,7 @@ import {
   ViewStyle,
 } from "react-native"
 import { useThemeColor } from "@/hooks/use-theme-color"
-import { Type } from "@/constants/theme"
+import { Radii, Type } from "@/constants/theme"
 
 interface SurfaceProps extends ViewProps {
   inset?: boolean
@@ -25,10 +25,10 @@ export function Surface({
     <View
       style={[
         {
-          backgroundColor: inset ? colors.surfaceInset : colors.card,
-          borderWidth: 1,
+          backgroundColor: inset ? colors.well : colors.card,
+          borderWidth: inset ? 0 : 1,
           borderColor: colors.border,
-          borderRadius: inset ? 16 : 24,
+          borderRadius: inset ? Radii.control : Radii.card,
           overflow: "hidden",
         } as ViewStyle,
         style,

@@ -1,9 +1,6 @@
 import { useState, useMemo, useDeferredValue, memo, useCallback } from "react"
-import { Search, X } from "lucide-react"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import { categories } from "@/lib/constants"
-import { DynamicIcon } from "@/components/dynamic-icon"
+import { Input } from "@/components/ui/input"
 import { DEFAULT_TEMPLATES, type SubscriptionTemplate } from "@/lib/default-templates"
 
 interface TemplateListProps {
@@ -18,7 +15,7 @@ interface TemplateListProps {
   }) => void
 }
 
-const TemplateCard = memo(function TemplateCard({
+const TemplateRow = memo(function TemplateRow({
   template,
   onSelect,
 }: {
@@ -29,19 +26,12 @@ const TemplateCard = memo(function TemplateCard({
     <button
       type="button"
       onClick={() => onSelect(template)}
-      className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border/70 bg-card/60 p-3 hover:bg-muted/80 hover:border-foreground/20 active:scale-[0.99] transition-all text-left group shadow-none"
+      className="zen-row-compact zen-row-hover cursor-pointer px-1"
     >
-      <div className="surface-inset flex size-10 shrink-0 items-center justify-center rounded-xl text-foreground shadow-none transition-transform group-hover:scale-105">
-        <DynamicIcon name={template.icon} className="size-5" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="text-xs font-medium text-foreground truncate group-hover:text-foreground">
-          {template.name}
-        </div>
-        <div className="text-[11px] text-muted-foreground mt-0.5">
-          ${template.defaultPrice}/mo
-        </div>
-      </div>
+      <span className="truncate text-[13px] text-[var(--fg)]">{template.name}</span>
+      <span className="mono shrink-0 text-[12px] text-[var(--fg-muted)]">
+        {template.defaultCurrency} {template.defaultPrice}
+      </span>
     </button>
   )
 })
@@ -53,10 +43,8 @@ export function TemplateList({ onSelect }: TemplateListProps) {
 
   const filteredTemplates = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase()
-
     return DEFAULT_TEMPLATES.filter((t) => {
-      const matchesCategory =
-        activeCategory === "all" || t.category === activeCategory
+      const matchesCategory = activeCategory === "all" || t.category === activeCategory
       const matchesSearch = !q || t.name.toLowerCase().includes(q)
       return matchesCategory && matchesSearch
     })
@@ -78,47 +66,33 @@ export function TemplateList({ onSelect }: TemplateListProps) {
   )
 
   return (
-    <div className="flex flex-col h-full min-h-0 flex-1 space-y-3">
-      {/* Search Input Bar */}
-      <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search services (e.g. Netflix, Spotify, iCloud, ChatGPT)..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9 pr-8 h-9 text-xs"
-        />
-        {search && (
-          <button
-            type="button"
-            onClick={() => setSearch("")}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-          >
-            <X className="size-4" />
-          </button>
-        )}
-      </div>
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-3">
+      <Input
+        placeholder="Search templates"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        aria-label="Search templates"
+      />
 
-      {/* Categories Filter Pills with Wrap (No Horizontal Overflow) */}
-      <div className="flex flex-wrap gap-1.5 shrink-0">
+      <div className="flex flex-wrap gap-3 shrink-0">
         {categories.map((cat) => (
-          <Badge
+          <button
             key={cat.value}
-            variant={activeCategory === cat.value ? "default" : "outline"}
-            className="cursor-pointer rounded-xl px-2.5 py-1 text-xs font-medium transition-all hover:bg-foreground/10"
+            type="button"
             onClick={() => setActiveCategory(cat.value)}
+            aria-pressed={activeCategory === cat.value}
+            className="inline-tab text-[12px]"
           >
             {cat.label}
-          </Badge>
+          </button>
         ))}
       </div>
 
-      {/* Responsive Multi-Column Grid Using Full Available Height */}
-      <div className="flex-1 min-h-0 overflow-y-auto pr-1 pb-2">
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
         {filteredTemplates.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="flex flex-col">
             {filteredTemplates.map((template) => (
-              <TemplateCard
+              <TemplateRow
                 key={template.name}
                 template={template}
                 onSelect={handleSelect}
@@ -126,9 +100,9 @@ export function TemplateList({ onSelect }: TemplateListProps) {
             ))}
           </div>
         ) : (
-          <div className="py-16 text-center text-xs text-muted-foreground">
-            No services found for &quot;{search}&quot;
-          </div>
+          <p className="py-10 text-center text-[12px] text-[var(--fg-subtle)]">
+            No matching services
+          </p>
         )}
       </div>
     </div>

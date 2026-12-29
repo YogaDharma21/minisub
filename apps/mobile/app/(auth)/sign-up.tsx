@@ -2,7 +2,6 @@ import React, { useState } from "react"
 import {
   View,
   Text,
-  Image,
   ScrollView,
   TouchableOpacity,
   KeyboardAvoidingView,
@@ -11,10 +10,10 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context"
 import { useRouter } from "expo-router"
 import { useSignUp } from "@clerk/expo/legacy"
-import { Lock, Mail, ArrowRight, CheckCircle } from "lucide-react-native"
 import { GoogleOAuthButton } from "@/components/google-oauth-button"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Radii, Type } from "@/constants/theme"
 import { useThemeColor } from "@/hooks/use-theme-color"
 
 export default function SignUpScreen() {
@@ -33,7 +32,7 @@ export default function SignUpScreen() {
     if (!isLoaded) return
 
     if (!emailAddress.trim() || !password.trim()) {
-      setErrorMsg("Please enter an email and password.")
+      setErrorMsg("Enter email and password.")
       return
     }
 
@@ -50,8 +49,10 @@ export default function SignUpScreen() {
       setPendingVerification(true)
     } catch (err: unknown) {
       const error = err as { errors?: { message?: string; longMessage?: string }[] }
-      console.error("Sign up error:", err)
-      const msg = error.errors?.[0]?.longMessage || error.errors?.[0]?.message || "Failed to create account."
+      const msg =
+        error.errors?.[0]?.longMessage ||
+        error.errors?.[0]?.message ||
+        "Account creation failed."
       setErrorMsg(msg)
     } finally {
       setLoading(false)
@@ -62,7 +63,7 @@ export default function SignUpScreen() {
     if (!isLoaded) return
 
     if (!code.trim()) {
-      setErrorMsg("Please enter the verification code sent to your email.")
+      setErrorMsg("Enter the verification code sent to your email.")
       return
     }
 
@@ -78,13 +79,14 @@ export default function SignUpScreen() {
         await setActive({ session: completeSignUp.createdSessionId })
         router.replace("/(tabs)" as never)
       } else {
-        console.error("Verification status not complete:", completeSignUp)
         setErrorMsg("Verification incomplete.")
       }
     } catch (err: unknown) {
       const error = err as { errors?: { message?: string; longMessage?: string }[] }
-      console.error("Verification error:", err)
-      const msg = error.errors?.[0]?.longMessage || error.errors?.[0]?.message || "Invalid verification code."
+      const msg =
+        error.errors?.[0]?.longMessage ||
+        error.errors?.[0]?.message ||
+        "Invalid verification code."
       setErrorMsg(msg)
     } finally {
       setLoading(false)
@@ -99,114 +101,111 @@ export default function SignUpScreen() {
       >
         <ScrollView
           contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
             paddingHorizontal: 20,
-            paddingVertical: 24,
-            gap: 20,
+            paddingVertical: 32,
+            gap: 24,
           }}
         >
-          {/* Header */}
-          <View style={{ alignItems: "center", gap: 10, paddingVertical: 12 }}>
-            <Image
-              source={require("@/assets/images/icon.png")}
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontSize: 12, color: colors.mutedText }}>
+              MiniSub
+            </Text>
+            <Text
               style={{
-                width: 48,
-                height: 48,
-                borderRadius: 16,
+                fontSize: 22,
+                fontWeight: "500",
+                letterSpacing: -0.4,
+                color: colors.text,
               }}
-              resizeMode="contain"
-            />
-            <Text style={{ fontSize: 24, fontWeight: "500", letterSpacing: -0.6, color: colors.text }}>
-              {pendingVerification ? "Verify your email" : "Create your account"}
+            >
+              {pendingVerification ? "Verify email" : "Create account"}
             </Text>
-            <Text style={{ fontSize: 13, color: colors.mutedText, textAlign: "center" }}>
-              {pendingVerification
-                ? `Enter the 6-digit verification code sent to ${emailAddress}`
-                : "Get started with MiniSub subscription manager"}
-            </Text>
+            {pendingVerification ? (
+              <Text style={{ fontSize: 12, color: colors.mutedText }}>
+                Enter the six digit code sent to {emailAddress}
+              </Text>
+            ) : null}
           </View>
 
-          {/* Primary Google Auth */}
-          {!pendingVerification && (
+          {!pendingVerification ? (
             <>
               <GoogleOAuthButton
                 title="Continue with Google"
                 onSuccess={() => router.replace("/(tabs)" as never)}
               />
 
-              {/* Divider */}
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginVertical: 4 }}>
-                <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-                <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, color: colors.mutedText, textTransform: "uppercase" }}>
-                  or with email
-                </Text>
-                <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+              <View
+                style={{
+                  borderTopWidth: 1,
+                  borderTopColor: colors.borderLight,
+                }}
+              />
+
+              <View style={{ gap: 14 }}>
+                <Input
+                  label="Email"
+                  placeholder="name@example.com"
+                  value={emailAddress}
+                  onChangeText={setEmailAddress}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                />
+
+                <Input
+                  label="Password"
+                  placeholder="Password"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                />
+
+                {errorMsg ? (
+                  <View
+                    style={{
+                      backgroundColor: colors.destructiveBackground,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      borderRadius: Radii.control,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, color: colors.destructive }}>
+                      {errorMsg}
+                    </Text>
+                  </View>
+                ) : null}
+
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  onPress={onSignUpPress}
+                  loading={loading}
+                  style={{ marginTop: 4 }}
+                >
+                  Create account
+                </Button>
               </View>
             </>
-          )}
-
-          {/* Form */}
-          {!pendingVerification ? (
-            <View style={{ gap: 14 }}>
-              <Input
-                label="Email Address"
-                placeholder="user@example.com"
-                value={emailAddress}
-                onChangeText={setEmailAddress}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                leftIcon={<Mail size={16} color={colors.mutedText} />}
-              />
-
-              <Input
-                label="Password"
-                placeholder="••••••••"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                leftIcon={<Lock size={16} color={colors.mutedText} />}
-              />
-
-              {errorMsg ? (
-                <View
-                  style={{
-                    backgroundColor: colors.destructiveBackground,
-                    padding: 10,
-                    borderRadius: 16,
-                  }}
-                >
-                  <Text style={{ fontSize: 12, color: colors.destructive }}>
-                    {errorMsg}
-                  </Text>
-                </View>
-              ) : null}
-
-              <Button
-                size="lg"
-                onPress={onSignUpPress}
-                loading={loading}
-                icon={<ArrowRight size={18} color={colors.primaryForeground} />}
-                style={{ marginTop: 6 }}
-              >
-                CREATE ACCOUNT WITH EMAIL
-              </Button>
-            </View>
           ) : (
             <View style={{ gap: 14 }}>
               <Input
-                label="Verification Code"
+                label="Six digit code"
                 placeholder="123456"
                 value={code}
                 onChangeText={setCode}
                 keyboardType="number-pad"
-                leftIcon={<CheckCircle size={16} color={colors.mutedText} />}
+                maxLength={6}
+                style={Type.numeral}
               />
 
               {errorMsg ? (
                 <View
                   style={{
                     backgroundColor: colors.destructiveBackground,
-                    padding: 10,
-                    borderRadius: 16,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    borderRadius: Radii.control,
                   }}
                 >
                   <Text style={{ fontSize: 12, color: colors.destructive }}>
@@ -219,33 +218,22 @@ export default function SignUpScreen() {
                 size="lg"
                 onPress={onPressVerify}
                 loading={loading}
-                icon={<ArrowRight size={18} color={colors.primaryForeground} />}
-                style={{ marginTop: 6 }}
+                style={{ marginTop: 4 }}
               >
-                VERIFY & LOG IN
+                Verify and enter
               </Button>
             </View>
           )}
 
-          {/* Footer link to sign in */}
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "center",
-              alignItems: "center",
-              gap: 4,
-              paddingVertical: 12,
-            }}
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => router.push("/(auth)/sign-in" as never)}
+            style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
           >
             <Text style={{ fontSize: 13, color: colors.mutedText }}>
-              Already have an account?
+              Already have an account
             </Text>
-            <TouchableOpacity onPress={() => router.push("/(auth)/sign-in" as never)}>
-              <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>
-                Log In
-              </Text>
-            </TouchableOpacity>
-          </View>
+          </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

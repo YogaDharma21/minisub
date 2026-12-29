@@ -1,74 +1,26 @@
 ## Core Directives
 
-- Always apply humanize style: minimal words, zero fluff, zero emojis, zero em dashes.
-- On every prompt, call skill tool with ID `humanize` before answering.
-- Every subagent prompt must call or enforce `humanize` from the start.
-- Always use my git and github account for git and github operations.
-- Give important links in response when necessary.
+- **Style:** Always apply `humanize` across every reply, subagent output, commit, PR, and deliverable such as Word, PDF, Notion, and UI copy: minimal words, zero fluff, zero emojis, zero em/en dashes, zero prose parentheses.
+- **Visuals:** Include a useful HTML visual via the active host renderer when supported. Never draw ASCII art; use a compact Markdown table or short Mermaid only in text-only hosts.
+- **Subagent-First Thread Hygiene:** Delegate exploration, mapping, planning, debugging, UI audits, building, live QA, reviewing, and PR publishing to child subagents. Keep the main thread quiet with questions, HTML visuals, 1-3 line milestones, and final links.
+- **Host-Native Tools:** Use the active host's native tools for questions, exploration, subagents, HTML rendering, browser preview, and PR operations rather than hardcoded harness names.
+- **Source Preservation:** Preserve existing source files, templates, styles, schemas, and project instructions. Make surgical edits only; never rewrite structure, restyle themes, or delete content unless asked, and pause once before destructive or broad edits.
+- **Git, Safety & UI:** One semantic kebab-case branch per task: `feat/*`, `fix/*`, `chore/*`, `refactor/*`, `test/*`, `docs/*`, never `t3/*` or the default branch. Use the user git/GitHub account, atomic commits, and a 5-10 min hang guard killing only specific hung PIDs. Follow `DESIGN.md` for greenfield or restyle UI work while preserving existing app tokens.
 
-## The Canonical 5-Step Lifecycle
+## Task Routing
 
-Every task (features, bug fixes, refactors, chores) strictly follows this 5-step flow. No alternate or skipped flows:
-`scout` -> `spec` -> `build` -> `review` -> `launch`
+- **Front Door:** Route every messy, informal, multi-step, or ambiguous prompt through `orchestrate` first without manual skill names. Auto-run clear, non-destructive asks; pause once before ambiguity, structural rewrites, visual restyles, or destructive edits.
+- **Domains:** General non-code work skips git branches, builds, tests, and PRs. Code repo work delegates to `code` and `design` as needed. Office document work delegates to `office`.
 
-### 1. scout (Main Thread)
-- Inspect codebase first. Never ask questions the code already answers.
-- Interview user via `question` tool with high-signal questions.
-- Multi-choice with `(Recommended)` on the top option. User can type custom answers.
-- Settle destination, trade-offs, and scope boundaries before moving forward.
+## Available Skills
 
-### 2. spec (Subagent)
-- Runs in a child subagent (`general`) with `humanize` enforced.
-- Produces lean technical specification and vertical slice DAG.
-- Displays plan to user in main thread; refines with user feedback until approved.
+Read the skill's `SKILL.md` when triggered:
 
-### 3. build (Subagents)
-- Runs in child subagents (`general`) per slice with `humanize` enforced.
-- Implements minimal code, writes test-first checks at seams, creates atomic commits.
-- Main thread stays clean: outputs only 1 line per slice (`Slice complete: <Name> (<SHA>)`).
-
-### 4. review (Subagent)
-- Runs in a child subagent (`general`) immediately after build with `humanize` enforced.
-- Combines test verification (seams, edge cases, green suite) and code review (quality, performance, security).
-- Loops with build autonomously on findings. Hard cap of 15 iterations to prevent runaway infinite loops.
-
-### 5. launch (Subagent)
-- Runs in a child subagent (`general`) once review passes with 0 blockers.
-- Verifies tests and git status, pushes branch, manages PR via `.pr_description.md` (UTF-8).
-- Reports only the final PR link to the main thread.
-
-## Core Engineering Principles (Karpathy Guidelines)
-
-1. **Think Before Coding:** Never assume or hide confusion. Surface trade-offs in `scout` before writing code.
-2. **Simplicity First:** Minimum code that solves the problem. No speculative abstractions, no unrequested configurability.
-3. **Surgical Changes:** Touch only what you must. No drive-by refactoring of unrelated code. Clean up your own mess.
-4. **Goal-Driven Execution:** Transform tasks into verifiable criteria. Test first and loop autonomously until verified.
-
-## Rules
-
-### 1. Main Thread Cleanliness
-- The primary thread is strictly an interactive orchestrator.
-- Heavy investigation, planning, implementation, review, and PR publishing run in child subagents.
-
-### 2. Branching & Worktree
-- Every task belongs to one working branch.
-- Use semantic kebab-case branch names (`feat/*`, `fix/*`, `chore/*`, `refactor/*`, `test/*`, `docs/*`).
-- Never prefix branches with `t3/*` or tool prefixes. Never work on default branches.
-- Stay on the branch until the task is complete.
-
-### 3. Commits & Verification
-- Atomic commits per slice: `<type>(<scope>): <what this enables>`.
-- Zero emojis, zero em dashes (`—`) or en dashes (`–`).
-- Verify changes with real tests or builds. Never claim a check passed without running it.
-
-### 4. PR Lifecycle & PowerShell Safety
-- Write PR descriptions to `.pr_description.md` (UTF-8) before calling `gh pr create` or `gh pr edit`.
-- Format: `## Overview`, `## Key Changes`, `## Verification`, `## Notes`.
-- Delete `.pr_description.md` immediately after PR creation or update.
-
-### 5. Process & Port Safety
-- 9router runs on port 20128 (`node`). Never terminate port 20128 or its process.
-- Never run blanket process kills (`Stop-Process -Name node`, `pkill node`). Kill only specific hung PIDs.
-
-### 6. UI & Design System
-- Strictly adhere to `DESIGN.md` (dark charcoal `#08090b` canvas, `#121316` cards, solid matte surfaces, tabular numbers, zero vanity fluff).
+| Skill | When to use |
+| --- | --- |
+| `orchestrate` | Front-door router for informal, multi-step, or ambiguous asks across every domain |
+| `humanize` | Every reply, deliverable, commit, PR note, and subagent prompt |
+| `code` | Quick Flow, DAG slice build, 2-stage review, PR launch, root-cause debug, live QA, and HTML repo or PR maps |
+| `design` | UI design, audits, polish, and throwaway HTML prototypes anchored to `DESIGN.md` or app tokens |
+| `office` | Create, inspect, and edit `.docx`, `.xlsx`, `.pptx`, `.pdf`, Notion pages, reports, and slides |
+| `setup` | Bootstrap or sync `AGENTS.md` or `CLAUDE.md` and optional `DESIGN.md`, then verify drift |

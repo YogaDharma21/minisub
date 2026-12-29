@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { AlertTriangle, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { type ParsedBackup } from "@/lib/backup"
 import {
   Dialog,
@@ -12,7 +12,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 
 export interface RestorePreviewDialogProps {
   open: boolean
@@ -25,30 +24,13 @@ export interface RestorePreviewDialogProps {
 function getVersionLabel(version: number): string {
   switch (version) {
     case 3:
-      return "v3 - Full Database"
+      return "v3 full backup"
     case 2:
-      return "v2 - Subscriptions & Payments"
+      return "v2 bills and payments"
     case 1:
-      return "v1 - Subscriptions Only"
+      return "v1 bills only"
     default:
       return `v${version}`
-  }
-}
-
-function formatExportedDate(dateString?: string): string | null {
-  if (!dateString) return null
-  try {
-    const date = new Date(dateString)
-    if (isNaN(date.getTime())) return dateString
-    return date.toLocaleString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    })
-  } catch {
-    return dateString
   }
 }
 
@@ -65,7 +47,7 @@ export function RestorePreviewDialog({
 
   const breakdownItems = [
     {
-      label: "Subscriptions",
+      label: "Bills",
       value: backup.summary.counts.subscriptions.toLocaleString(),
     },
     {
@@ -73,7 +55,7 @@ export function RestorePreviewDialog({
       value: backup.summary.counts.accounts.toLocaleString(),
     },
     {
-      label: "Transactions",
+      label: "Entries",
       value: backup.summary.counts.transactions.toLocaleString(),
     },
     {
@@ -81,20 +63,14 @@ export function RestorePreviewDialog({
       value: backup.summary.counts.budgets.toLocaleString(),
     },
     {
-      label: "Payment Methods",
+      label: "Cards",
       value: backup.summary.counts.paymentMethods.toLocaleString(),
     },
     {
-      label: "Payment Records",
+      label: "Payments",
       value: backup.summary.counts.payments.toLocaleString(),
     },
-    {
-      label: "Settings",
-      value: backup.data.userSettings ? "Configured" : "None",
-    },
   ]
-
-  const exportedDate = formatExportedDate(backup.exportedAt)
 
   return (
     <Dialog
@@ -104,86 +80,44 @@ export function RestorePreviewDialog({
         onOpenChange(nextOpen)
       }}
     >
-      <DialogContent className="max-w-md gap-5" showCloseButton={!isRestoring}>
-        <DialogHeader className="gap-1.5 text-left">
-          <DialogTitle className="text-base font-semibold">
-            Restore Backup
-          </DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground">
-            Review backup contents before replacing data.
+      <DialogContent className="max-w-md" showCloseButton={!isRestoring}>
+        <DialogHeader className="text-left">
+          <DialogTitle>Import preview</DialogTitle>
+          <DialogDescription>
+            Format {getVersionLabel(backup.version)}. Restoring replaces existing records.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="bg-surface-inset flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground">Format</span>
-            <Badge
-              variant="secondary"
-              className="border border-border font-mono text-[11px] font-normal"
+        <div className="flex flex-col">
+          {breakdownItems.map((item) => (
+            <div
+              key={item.label}
+              className="zen-row min-h-[42px] py-2 last:border-b-0"
             >
-              {getVersionLabel(backup.version)}
-            </Badge>
-          </div>
-          {exportedDate && (
-            <div className="flex items-center gap-1.5 text-muted-foreground">
-              <span>Exported:</span>
-              <span className="font-mono text-foreground tabular-nums">
-                {exportedDate}
-              </span>
+              <span className="text-[13px] text-fg-muted">{item.label}</span>
+              <span className="numeral text-[13px] text-fg">{item.value}</span>
             </div>
-          )}
+          ))}
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-surface-inset border-b border-border text-muted-foreground">
-              <tr>
-                <th className="px-3.5 py-2 font-medium">Category</th>
-                <th className="px-3.5 py-2 text-right font-medium">Records</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {breakdownItems.map((item) => (
-                <tr
-                  key={item.label}
-                  className="hover:bg-surface-inset/50 transition-colors"
-                >
-                  <td className="px-3.5 py-2 text-foreground">{item.label}</td>
-                  <td className="px-3.5 py-2 text-right font-mono text-foreground tabular-nums">
-                    {item.value}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <p className="leading-relaxed">
-            Warning: Restoring this backup will replace existing data in the
-            affected categories. This action cannot be reversed.
-          </p>
-        </div>
-
-        <DialogFooter className="gap-2 sm:gap-2">
+        <DialogFooter className="gap-2">
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={isRestoring}
             onClick={() => onOpenChange(false)}
-            className="cursor-pointer"
           >
             Cancel
           </Button>
           <Button
             type="button"
+            size="sm"
             disabled={isRestoring}
             onClick={() => void onConfirm()}
-            className="cursor-pointer"
           >
-            {isRestoring && <Loader2 className="size-4 animate-spin" />}
-            Restore Data
+            {isRestoring && <Loader2 className="size-3.5 animate-spin" />}
+            Confirm restore
           </Button>
         </DialogFooter>
       </DialogContent>

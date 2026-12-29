@@ -1,6 +1,4 @@
-import { getSymbol } from "@/lib/constants"
-import { format, differenceInDays } from "date-fns"
-import { DynamicIcon } from "@/components/dynamic-icon"
+import { format } from "date-fns"
 import { convertAndFormat, formatCurrencyAmount } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 
@@ -55,132 +53,33 @@ export function SubscriptionCard({
   rates,
   onClick,
 }: SubscriptionCardProps) {
-  const isTrial = !!sub.isTrial
-  const isShared = !!sub.isShared
-  const showConverted = primaryCurrency && primaryCurrency !== sub.currency
-
-  const priceHistory = sub.priceHistory || []
-  const originalPriceEntry = priceHistory[0]
-  const sameCurrency =
-    !sub.currency ||
-    !originalPriceEntry?.currency ||
-    sub.currency === originalPriceEntry.currency
-  const hasPriceHike = Boolean(
-    originalPriceEntry &&
-      priceHistory.length > 1 &&
-      originalPriceEntry.price > 0 &&
-      sameCurrency &&
-      sub.price > originalPriceEntry.price
-  )
-  const priceHikeDiff = hasPriceHike
-    ? Math.round(((sub.price - originalPriceEntry.price) / originalPriceEntry.price) * 100)
-    : 0
-
-  let trialDaysLeft: number | null = null
-  if (isTrial && sub.trialEndDate) {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const tEnd = new Date(sub.trialEndDate)
-    tEnd.setHours(0, 0, 0, 0)
-    trialDaysLeft = Math.max(0, differenceInDays(tEnd, today))
-  }
-
-  const tooltipText = sub.account ? `${sub.name} (${sub.account})` : sub.name
-
-  const badge = isTrial
-    ? { label: "Trial", tone: "text-warning border-warning/30" }
-    : sub.isActive === false
-      ? { label: "Canceled", tone: "text-muted-foreground border-border" }
-      : sub.pendingCancel
-        ? { label: "Canceling", tone: "text-warning border-warning/30" }
-        : isShared
-          ? {
-              label: `Split${sub.totalMembers ? ` 1/${sub.totalMembers}` : ""}`,
-              tone: "text-muted-foreground border-border",
-            }
-          : null
+  const showConverted = Boolean(primaryCurrency && primaryCurrency !== sub.currency)
+  const targetDate = sub.isTrial && sub.trialEndDate ? sub.trialEndDate : sub.nextBilling
+  const dateLabel = targetDate ? format(new Date(targetDate), "yyyy-MM-dd") : ""
+  const cycleLabel = sub.cycle.charAt(0).toUpperCase() + sub.cycle.slice(1)
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
       onClick={() => onClick?.(sub._id)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault()
-          onClick?.(sub._id)
-        }
-      }}
-      title={tooltipText}
       className={cn(
-        "surface surface-interactive group relative flex cursor-pointer items-center gap-3.5 overflow-hidden p-3.5 pl-4",
-        sub.isActive === false && "opacity-65"
+        "zen-row zen-row-hover cursor-pointer",
+        sub.isActive === false && "opacity-60"
       )}
     >
-      <span className="surface-inset relative flex size-10 shrink-0 items-center justify-center rounded-full">
-        <DynamicIcon name={sub.icon} className="size-4 text-foreground/80" />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate text-[14px] text-[var(--fg)]">{sub.name}</span>
+        <span className="mono truncate text-[12px] text-[var(--fg-subtle)]">
+          {cycleLabel}
+          {sub.isActive === false ? ", Canceled" : dateLabel ? `, next ${dateLabel}` : ""}
+        </span>
       </span>
 
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-[13px] font-medium text-foreground" title={sub.name}>
-            {sub.name}
-          </span>
-          {badge ? (
-            <span
-              className={cn(
-                "shrink-0 rounded-full border px-1.5 py-px text-[9px] uppercase tracking-[0.1em]",
-                badge.tone
-              )}
-            >
-              {badge.label}
-            </span>
-          ) : null}
-          {hasPriceHike ? (
-            <span
-              className="shrink-0 rounded-full border border-warning/30 bg-warning/10 px-1.5 py-px text-[9px] font-medium text-warning numeral"
-              title={`Price increased by +${priceHikeDiff}%`}
-            >
-              +{priceHikeDiff}%
-            </span>
-          ) : null}
-        </div>
-
-        <div className="mt-1 flex min-w-0 items-center gap-1.5 truncate text-[11px] text-muted-foreground">
-          <span className="capitalize">{sub.category}</span>
-          <span className="text-muted-foreground/40">/</span>
-          {isTrial && sub.trialEndDate ? (
-            <span className="text-warning">
-              Ends {format(new Date(sub.trialEndDate), "MMM d")}
-              {trialDaysLeft !== null && trialDaysLeft > 0
-                ? ` · ${trialDaysLeft}d`
-                : trialDaysLeft === 0
-                  ? " · expired"
-                  : ""}
-            </span>
-          ) : (
-            <span>Next {format(new Date(sub.nextBilling), "MMM d")}</span>
-          )}
-          {sub.account ? (
-            <>
-              <span className="text-muted-foreground/40">/</span>
-              <span className="truncate">{sub.account}</span>
-            </>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="shrink-0 text-right">
-        <div className="numeral text-[13px] font-medium text-foreground">
-          {showConverted
-            ? convertAndFormat(sub.price, sub.currency, primaryCurrency, rates)
-            : formatCurrencyAmount(sub.price, sub.currency)}
-        </div>
-        <div className="mt-1 text-[10px] text-muted-foreground">
-          {showConverted ? `${getSymbol(sub.currency)}${sub.price} · ` : ""}
-          {sub.cycle}
-        </div>
-      </div>
-    </div>
+      <span className="mono shrink-0 whitespace-nowrap text-[13px] text-[var(--fg)]">
+        {showConverted
+          ? convertAndFormat(sub.price, sub.currency, primaryCurrency, rates)
+          : formatCurrencyAmount(sub.price, sub.currency)}
+      </span>
+    </button>
   )
 }

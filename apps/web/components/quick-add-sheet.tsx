@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeftRight, PiggyBank, Repeat, Wallet, X } from "lucide-react"
+import { X } from "lucide-react"
 import {
   Sheet,
   SheetContent,
@@ -21,69 +21,45 @@ const options: Array<{
   kind: QuickAddKind
   label: string
   detail: string
-  icon: typeof Wallet
 }> = [
-  {
-    kind: "transaction",
-    label: "Transaction",
-    detail: "Expense, income, transfer",
-    icon: ArrowLeftRight,
-  },
-  {
-    kind: "subscription",
-    label: "Subscription",
-    detail: "Recurring bill or trial",
-    icon: Repeat,
-  },
-  {
-    kind: "account",
-    label: "Account",
-    detail: "Bank, cash, e-wallet",
-    icon: Wallet,
-  },
-  {
-    kind: "budget",
-    label: "Budget",
-    detail: "Monthly category cap",
-    icon: PiggyBank,
-  },
+  { kind: "subscription", label: "Bill", detail: "Recurring bill or trial" },
+  { kind: "transaction", label: "Entry", detail: "Expense, income, transfer" },
+  { kind: "account", label: "Account", detail: "Bank, cash, savings" },
+  { kind: "budget", label: "Budget", detail: "Monthly category cap" },
 ]
 
 export function QuickAddSheet({ open, onOpenChange, onSelect }: QuickAddSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="rounded-t-2xl" showCloseButton={false}>
-        <SheetHeader className="flex-row items-center justify-between border-b border-border p-4">
-          <SheetTitle>Quick Add</SheetTitle>
-          <Button variant="ghost" size="icon-sm" onClick={() => onOpenChange(false)}>
+      <SheetContent
+        side="bottom"
+        className="rounded-t-[10px]"
+        showCloseButton={false}
+      >
+        <SheetHeader className="flex-row items-center justify-between border-b border-border-subtle px-5 py-4">
+          <SheetTitle>New</SheetTitle>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => onOpenChange(false)}
+            aria-label="Close"
+          >
             <X className="size-4" />
           </Button>
         </SheetHeader>
 
-        <div className="grid grid-cols-2 gap-2 p-4">
-          {options.map((opt) => {
-            const Icon = opt.icon
-            return (
-              <button
-                key={opt.kind}
-                type="button"
-                onClick={() => onSelect(opt.kind)}
-                className="flex cursor-pointer flex-col items-start gap-2.5 rounded-2xl border border-border bg-foreground/[0.02] p-3.5 text-left transition-all hover:border-foreground/30 hover:bg-foreground/[0.04] active:scale-[0.98]"
-              >
-                <span className="flex size-9 items-center justify-center rounded-xl border border-border bg-foreground/[0.03] text-foreground">
-                  <Icon className="size-4" />
-                </span>
-                <span>
-                  <span className="block text-sm font-semibold text-foreground">
-                    {opt.label}
-                  </span>
-                  <span className="mt-0.5 block text-[11px] leading-tight text-muted-foreground">
-                    {opt.detail}
-                  </span>
-                </span>
-              </button>
-            )
-          })}
+        <div className="flex flex-col px-5 pb-5">
+          {options.map((opt) => (
+            <button
+              key={opt.kind}
+              type="button"
+              onClick={() => onSelect(opt.kind)}
+              className="zen-row zen-row-click last:border-b-0"
+            >
+              <span className="text-[14px] text-fg">{opt.label}</span>
+              <span className="text-[12px] text-fg-subtle">{opt.detail}</span>
+            </button>
+          ))}
         </div>
       </SheetContent>
     </Sheet>

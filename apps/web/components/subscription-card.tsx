@@ -1,9 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { getSymbol } from "@/lib/constants"
 import { format, differenceInDays } from "date-fns"
-import { DynamicIcon } from "@/components/dynamic-icon"
 import { convertAndFormat, formatCurrencyAmount } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 
@@ -47,25 +45,7 @@ export function SubscriptionCard({
   rates,
 }: SubscriptionCardProps) {
   const isTrial = !!sub.isTrial
-  const isShared = !!sub.isShared
   const showConverted = primaryCurrency && primaryCurrency !== sub.currency
-
-  const priceHistory = sub.priceHistory || []
-  const originalPriceEntry = priceHistory[0]
-  const sameCurrency =
-    !sub.currency ||
-    !originalPriceEntry?.currency ||
-    sub.currency === originalPriceEntry.currency
-  const hasPriceHike = Boolean(
-    originalPriceEntry &&
-      priceHistory.length > 1 &&
-      originalPriceEntry.price > 0 &&
-      sameCurrency &&
-      sub.price > originalPriceEntry.price
-  )
-  const priceHikeDiff = hasPriceHike
-    ? Math.round(((sub.price - originalPriceEntry.price) / originalPriceEntry.price) * 100)
-    : 0
 
   let trialDaysLeft: number | null = null
   if (isTrial && sub.trialEndDate) {
@@ -76,97 +56,45 @@ export function SubscriptionCard({
     trialDaysLeft = Math.max(0, differenceInDays(tEnd, today))
   }
 
-  const tooltipText = sub.account ? `${sub.name} (${sub.account})` : sub.name
+  const cycleLabel = sub.cycle
+    ? sub.cycle.charAt(0).toUpperCase() + sub.cycle.slice(1)
+    : "Monthly"
 
-  const badge = isTrial
-    ? { label: "Trial", tone: "text-warning border-warning/30" }
-    : !sub.isActive
-      ? { label: "Canceled", tone: "text-muted-foreground border-border" }
-      : sub.pendingCancel
-        ? { label: "Canceling", tone: "text-warning border-warning/30" }
-        : isShared
-          ? {
-              label: `Split${sub.totalMembers ? ` 1/${sub.totalMembers}` : ""}`,
-              tone: "text-muted-foreground border-border",
-            }
-          : null
+  const dateLabel = !sub.isActive
+    ? "Canceled"
+    : isTrial && sub.trialEndDate
+      ? trialDaysLeft !== null && trialDaysLeft === 0
+        ? `trial ended ${format(new Date(sub.trialEndDate), "MMM d")}`
+        : `trial ends ${format(new Date(sub.trialEndDate), "MMM d")}`
+      : `next ${format(new Date(sub.nextBilling), "yyyy-MM-dd")}`
 
   return (
     <Link
       href={`/subscriptions/${sub._id}`}
-      title={tooltipText}
       className={cn(
-        "surface surface-interactive group relative flex items-center gap-3.5 overflow-hidden p-3.5 pl-4",
+        "zen-row zen-row-click",
         !sub.isActive && "opacity-65"
       )}
     >
-      <span className="surface-inset relative flex size-10 shrink-0 items-center justify-center rounded-full">
-        <DynamicIcon
-          name={sub.icon}
-          className="size-4 text-foreground/80"
-        />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate text-[14px] text-fg">{sub.name}</span>
+        <span className="numeral truncate text-[12px] text-fg-subtle">
+          {cycleLabel}, {dateLabel}
+        </span>
       </span>
 
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-[13px] font-medium text-foreground" title={sub.name}>
-            {sub.name}
-          </span>
-          {badge ? (
-            <span
-              className={cn(
-                "shrink-0 rounded-full border px-1.5 py-px text-[9px] uppercase tracking-[0.1em]",
-                badge.tone
-              )}
-            >
-              {badge.label}
-            </span>
-          ) : null}
-          {hasPriceHike ? (
-            <span
-              className="shrink-0 rounded-full border border-warning/30 bg-warning/10 px-1.5 py-px text-[9px] font-medium text-warning numeral"
-              title={`Price increased by +${priceHikeDiff}%`}
-            >
-              +{priceHikeDiff}%
-            </span>
-          ) : null}
-        </div>
-
-        <div className="mt-1 flex min-w-0 items-center gap-1.5 truncate text-[11px] text-muted-foreground">
-          <span className="capitalize">{sub.category}</span>
-          <span className="text-muted-foreground/40">/</span>
-          {isTrial && sub.trialEndDate ? (
-            <span className="text-warning">
-              Ends {format(new Date(sub.trialEndDate), "MMM d")}
-              {trialDaysLeft !== null && trialDaysLeft > 0
-                ? ` · ${trialDaysLeft}d`
-                : trialDaysLeft === 0
-                  ? " · expired"
-                  : ""}
-            </span>
-          ) : (
-            <span>Next {format(new Date(sub.nextBilling), "MMM d")}</span>
-          )}
-          {sub.account ? (
-            <>
-              <span className="text-muted-foreground/40">/</span>
-              <span className="truncate">{sub.account}</span>
-            </>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="shrink-0 text-right">
-        <div className="numeral text-[13px] font-medium text-foreground">
+      <span className="shrink-0 text-right">
+        <span className="numeral whitespace-nowrap text-[13px] text-fg">
           {showConverted
             ? convertAndFormat(sub.price, sub.currency, primaryCurrency, rates)
             : formatCurrencyAmount(sub.price, sub.currency)}
-        </div>
-        <div className="mt-1 text-[10px] text-muted-foreground">
-          {showConverted ? `${getSymbol(sub.currency)}${sub.price} · ` : ""}
-          {sub.cycle}
-        </div>
-      </div>
+        </span>
+        {showConverted && (
+          <span className="numeral block text-[11px] text-fg-subtle">
+            {formatCurrencyAmount(sub.price, sub.currency)}
+          </span>
+        )}
+      </span>
     </Link>
   )
 }

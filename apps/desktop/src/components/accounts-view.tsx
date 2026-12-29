@@ -3,15 +3,19 @@ import { useMutation, useQuery } from "convex/react"
 import { useAuth } from "@clerk/clerk-react"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
-import { Wallet, Pencil, Trash2, Archive } from "lucide-react"
-import { DynamicIcon } from "@/components/dynamic-icon"
 import { AddAccountSheet } from "@/components/add-account-sheet"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { convertCurrency, formatCurrencyAmount } from "@/lib/currency"
 import { accountTypeMeta, currentMonthKey } from "@/lib/finance"
 import { toast } from "sonner"
-import { cn } from "@/lib/utils"
 
 type AccountDoc = {
   _id: string
@@ -25,7 +29,12 @@ type AccountDoc = {
   isArchived?: boolean
 }
 
-export function AccountsView() {
+interface AccountsViewProps {
+  onNavigate?: (view: string) => void
+  onAddAccount?: () => void
+}
+
+export function AccountsView({ onNavigate, onAddAccount }: AccountsViewProps) {
   const { isSignedIn } = useAuth()
   const accounts = useQuery(api.accounts.list, isSignedIn ? { includeArchived: true } : "skip")
   const monthTxns = useQuery(api.transactions.list, isSignedIn ? { month: currentMonthKey() } : "skip")
@@ -40,13 +49,13 @@ export function AccountsView() {
 
   const { active, archived, totalNetWorth } = useMemo(() => {
     const all = accounts || []
-    const active = all.filter((a) => !a.isArchived)
-    const archived = all.filter((a) => a.isArchived)
-    const totalNetWorth = active.reduce(
+    const activeList = all.filter((a) => !a.isArchived)
+    const archivedList = all.filter((a) => a.isArchived)
+    const total = activeList.reduce(
       (s, a) => s + convertCurrency(a.balance, a.currency, primaryCurrency, rates),
       0
     )
-    return { active, archived, totalNetWorth }
+    return { active: activeList, archived: archivedList, totalNetWorth: total }
   }, [accounts, primaryCurrency, rates])
 
   const monthFlowByAccount = useMemo(() => {
@@ -72,10 +81,10 @@ export function AccountsView() {
         s.cycle === "yearly"
           ? s.price / 12
           : s.cycle === "weekly"
-          ? (s.price * 52) / 12
-          : s.cycle === "daily"
-          ? s.price * 30
-          : s.price
+            ? (s.price * 52) / 12
+            : s.cycle === "daily"
+              ? s.price * 30
+              : s.price
       entry.monthlyCommitment += convertCurrency(monthlyCost, s.currency, primaryCurrency, rates)
       map.set(s.accountId, entry)
     }
@@ -102,136 +111,173 @@ export function AccountsView() {
     }
   }
 
-  const renderCard = (a: AccountDoc) => {
-    const meta = accountTypeMeta(a.type)
-    const flow = monthFlowByAccount.get(a._id)
-    return (
-      <div key={a._id} className={cn("surface relative overflow-hidden p-4", a.isArchived && "opacity-60")}>
-        <div className="flex items-center gap-3">
-          <div className="surface-inset relative flex size-10 shrink-0 items-center justify-center rounded-full">
-            <DynamicIcon name={a.icon || meta.icon} className="size-4 text-foreground/80" />
-            <span
-              className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full ring-2 ring-card"
-              style={{ backgroundColor: a.color }}
-              aria-hidden
-            />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-[13px] font-medium">{a.name}</span>
-              {a.last4 && <span className="shrink-0 text-[11px] text-muted-foreground">···· {a.last4}</span>}
-              {a.isArchived && (
-                <span className="shrink-0 rounded-full border border-border px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Archived</span>
-              )}
-            </div>
-            <div className="text-[11px] capitalize text-muted-foreground">{meta.label}</div>
-          </div>
-          <div className="shrink-0 text-right">
-            <div className="numeral text-[13px] font-medium">
-              {formatCurrencyAmount(convertCurrency(a.balance, a.currency, primaryCurrency, rates), primaryCurrency)}
-            </div>
-            {a.currency !== primaryCurrency && (
-              <div className="text-[10px] text-muted-foreground">{a.balance.toLocaleString()} {a.currency}</div>
-            )}
-          </div>
-        </div>
-
-        {flow && (flow.income > 0 || flow.expense > 0) && (
-          <div className="mt-3 flex items-center gap-3 border-t border-border pt-2.5 text-[11px]">
-            <span className="numeral text-positive">+{formatCurrencyAmount(flow.income, primaryCurrency)}</span>
-            <span className="numeral text-negative">-{formatCurrencyAmount(flow.expense, primaryCurrency)}</span>
-            <span className="text-muted-foreground">this month</span>
-          </div>
-        )}
-
-        {(() => {
-          const subInfo = subscriptionsByAccount.get(a._id)
-          if (!subInfo || subInfo.count === 0) return null
-          return (
-            <div className="surface-inset mt-2.5 flex items-center justify-between px-2.5 py-1.5 text-[11px] text-muted-foreground">
-              <span>
-                {subInfo.count} linked {subInfo.count === 1 ? "subscription" : "subscriptions"}
-              </span>
-              <span className="numeral font-medium text-foreground">
-                ~{formatCurrencyAmount(subInfo.monthlyCommitment, primaryCurrency)}/mo
-              </span>
-            </div>
-          )
-        })()}
-
-        <div className="mt-3 flex items-center gap-1.5">
-          <Button variant="ghost" size="icon-sm" onClick={() => setEditing(a)} title="Edit account" className="cursor-pointer rounded-full">
-            <Pencil className="size-3.5" />
-          </Button>
-          <Button variant="ghost" size="icon-sm" onClick={() => handleArchive(a)} title={a.isArchived ? "Restore account" : "Archive account"} className="cursor-pointer rounded-full">
-            <Archive className="size-3.5" />
-          </Button>
-          <Button variant="ghost" size="icon-sm" onClick={() => setDeleteTarget(a)} title="Delete account" className="cursor-pointer rounded-full hover:text-destructive">
-            <Trash2 className="size-3.5" />
-          </Button>
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div className="mx-auto max-w-5xl space-y-3 pb-16">
-      <div className="px-1 pb-2">
-        <p className="label">Balances</p>
-        <h1 className="page-title mt-2">Accounts</h1>
+    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-9 pb-16">
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
+        <div className="flex flex-wrap items-baseline gap-5">
+          <h1 className="page-title">Money</h1>
+          <div className="flex items-center gap-4">
+            {onNavigate && (
+              <button
+                type="button"
+                className="inline-tab"
+                onClick={() => onNavigate("transactions")}
+              >
+                Ledger
+              </button>
+            )}
+            <button
+              type="button"
+              className="inline-tab"
+              aria-current="true"
+              onClick={() => onNavigate?.("accounts")}
+            >
+              Accounts
+            </button>
+          </div>
+        </div>
+
+        {onAddAccount && (
+          <button
+            type="button"
+            onClick={onAddAccount}
+            className="cursor-pointer text-[12px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+          >
+            Add account
+          </button>
+        )}
       </div>
 
-      <section className="surface relative overflow-hidden p-5 sm:p-6">
-        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <Wallet className="size-3.5" />
-          <span>Total net worth ({primaryCurrency})</span>
-        </div>
+      <section className="flex flex-col gap-1.5">
+        <p className="label">Total balance</p>
         {accounts === undefined ? (
-          <div className="mt-4 h-10 w-40 animate-pulse rounded-xl bg-muted" />
+          <div className="h-12 w-56 animate-pulse rounded-[6px] bg-[var(--surface)]" />
         ) : (
-          <div className="display-number mt-3 text-[2.2rem] text-foreground">{formatCurrencyAmount(totalNetWorth, primaryCurrency)}</div>
+          <div className="balance-xl">
+            {formatCurrencyAmount(totalNetWorth, primaryCurrency)}
+          </div>
         )}
-        <p className="mt-2 text-[11px] text-muted-foreground">Sum of all active account balances. Archived accounts are excluded.</p>
       </section>
 
       {accounts === undefined ? (
-        <div className="space-y-3">
-          <div className="h-28 rounded-3xl bg-muted animate-pulse" />
-          <div className="h-28 rounded-3xl bg-muted animate-pulse" />
+        <div className="flex flex-col gap-2">
+          <div className="h-14 animate-pulse rounded-[6px] bg-[var(--surface)]" />
+          <div className="h-14 animate-pulse rounded-[6px] bg-[var(--surface)]" />
         </div>
       ) : active.length === 0 && archived.length === 0 ? (
-        <div className="surface flex flex-col items-center justify-center py-12 text-center">
-          <p className="text-sm font-medium text-muted-foreground">No accounts yet</p>
-          <p className="mt-1 text-xs text-muted-foreground/60">Add checking, savings, cash, or e-wallets to track balances</p>
-        </div>
+        <p className="py-4 text-[13px] text-[var(--fg-subtle)]">
+          No accounts yet
+        </p>
       ) : (
-        <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{active.map(renderCard)}</div>
-          {archived.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="label px-1">Archived ({archived.length})</h3>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{archived.map(renderCard)}</div>
-            </div>
-          )}
-        </>
-      )}
+        <div className="flex flex-col">
+          {active.map((a) => {
+            const meta = accountTypeMeta(a.type)
+            const flow = monthFlowByAccount.get(a._id)
+            const subInfo = subscriptionsByAccount.get(a._id)
+            const detailParts = [meta.label]
+            if (a.last4) detailParts.push(a.last4)
+            if (subInfo && subInfo.count > 0) {
+              detailParts.push(
+                `${subInfo.count} linked`
+              )
+            }
+            if (flow && flow.expense > 0) {
+              detailParts.push(
+                `Out ${formatCurrencyAmount(flow.expense, primaryCurrency)}`
+              )
+            }
 
-      <AddAccountSheet key={editing?._id ?? "new"} open={!!editing} onOpenChange={(o) => !o && setEditing(null)} editing={editing} />
+            return (
+              <div key={a._id} className="zen-row flex-wrap">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate text-[14px] text-[var(--fg)]">
+                    {a.name}
+                  </span>
+                  <span className="text-[12px] text-[var(--fg-subtle)]">
+                    {detailParts.join(", ")}
+                  </span>
+                </div>
 
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl border border-border bg-card p-6 shadow-2xl">
-            <h3 className="mb-2 text-center text-lg font-medium">Delete account?</h3>
-            <p className="mb-6 text-center text-sm text-muted-foreground">
-              {deleteTarget.name} will be removed. Linked transactions are kept but detached.
-            </p>
-            <div className="flex gap-3">
-              <Button variant="outline" className="flex-1 cursor-pointer" onClick={() => setDeleteTarget(null)}>Cancel</Button>
-              <Button variant="destructive" className="flex-1 cursor-pointer" onClick={handleDelete}>Delete</Button>
-            </div>
-          </div>
+                <div className="flex flex-wrap items-center gap-4">
+                  <span className="mono whitespace-nowrap text-[14px] text-[var(--fg)]">
+                    {formatCurrencyAmount(
+                      convertCurrency(a.balance, a.currency, primaryCurrency, rates),
+                      primaryCurrency
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(a)}
+                    className="cursor-pointer text-[12px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+                  >
+                    Reconcile
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleArchive(a)}
+                    className="cursor-pointer text-[12px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+                  >
+                    Archive
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(a)}
+                    className="cursor-pointer text-[12px] text-[var(--err)] transition-opacity hover:opacity-80"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            )
+          })}
         </div>
       )}
+
+      {archived.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="label">Archived</h2>
+          <div className="flex flex-col">
+            {archived.map((a) => (
+              <div key={a._id} className="zen-row-compact">
+                <span className="text-[14px] text-[var(--fg-muted)]">{a.name}</span>
+                <button
+                  type="button"
+                  onClick={() => handleArchive(a)}
+                  className="cursor-pointer text-[12px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+                >
+                  Restore
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <AddAccountSheet
+        key={editing?._id ?? "new"}
+        open={!!editing}
+        onOpenChange={(o) => !o && setEditing(null)}
+        editing={editing}
+      />
+
+      <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <DialogContent className="max-w-sm" onClose={() => setDeleteTarget(null)}>
+          <DialogHeader>
+            <DialogTitle>Delete account</DialogTitle>
+            <DialogDescription>
+              {deleteTarget?.name} will be removed. Linked transactions stay detached.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" size="sm" onClick={handleDelete}>
+              Delete
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

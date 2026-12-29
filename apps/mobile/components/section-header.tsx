@@ -24,19 +24,24 @@ export function SectionHeader({
   const { colors } = useThemeColor()
 
   return (
-    <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, gap: 12 }}>
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "baseline",
+        flexWrap: "wrap",
+        gap: 20,
+        paddingHorizontal: 16,
+        paddingTop: 18,
+        paddingBottom: 6,
+      }}
+    >
       <PageTitle>{title}</PageTitle>
 
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
-          alignSelf: "flex-start",
-          backgroundColor: colors.surfaceInset,
-          borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: 999,
-          padding: 3,
+          gap: 16,
         }}
       >
         {tabs.map((tab) => {
@@ -44,23 +49,23 @@ export function SectionHeader({
           return (
             <TouchableOpacity
               key={tab.name}
-              activeOpacity={0.8}
-              accessibilityRole="button"
+              activeOpacity={0.75}
+              accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
               onPress={() => onSelect(tab)}
               style={{
-                paddingHorizontal: 14,
-                paddingVertical: 6,
-                borderRadius: 999,
-                backgroundColor: isActive ? colors.primary : "transparent",
+                minHeight: 36,
+                justifyContent: "center",
+                borderBottomWidth: 1,
+                borderBottomColor: isActive ? colors.text : "transparent",
+                paddingBottom: 2,
               }}
             >
               <Text
                 style={{
-                  fontSize: 12,
-                  fontWeight: "600",
-                  letterSpacing: -0.1,
-                  color: isActive ? colors.primaryForeground : colors.mutedText,
+                  fontSize: 13,
+                  fontWeight: isActive ? "500" : "400",
+                  color: isActive ? colors.text : colors.subtleText,
                 }}
               >
                 {tab.label}

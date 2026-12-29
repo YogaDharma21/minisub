@@ -1,12 +1,7 @@
 import React, { useEffect, useRef, useState } from "react"
 import { Animated, Easing, Modal, Text, TouchableOpacity, View } from "react-native"
-import {
-  ArrowLeftRight,
-  PiggyBank,
-  Repeat,
-  Wallet,
-  X,
-} from "lucide-react-native"
+import { X } from "lucide-react-native"
+import { Radii } from "@/constants/theme"
 import { useThemeColor } from "@/hooks/use-theme-color"
 
 export type QuickAddKind = "transaction" | "subscription" | "account" | "budget"
@@ -21,35 +16,30 @@ const options: {
   kind: QuickAddKind
   label: string
   detail: string
-  icon: typeof Wallet
 }[] = [
   {
-    kind: "transaction",
-    label: "Transaction",
-    detail: "Expense, income, transfer",
-    icon: ArrowLeftRight,
+    kind: "subscription",
+    label: "Bill",
+    detail: "Recurring charge or trial",
   },
   {
-    kind: "subscription",
-    label: "Subscription",
-    detail: "Recurring bill or trial",
-    icon: Repeat,
+    kind: "transaction",
+    label: "Entry",
+    detail: "Expense, income, or transfer",
   },
   {
     kind: "account",
     label: "Account",
-    detail: "Bank, cash, e-wallet",
-    icon: Wallet,
+    detail: "Bank, cash, or wallet",
   },
   {
     kind: "budget",
     label: "Budget",
     detail: "Monthly category cap",
-    icon: PiggyBank,
   },
 ]
 
-const SHEET_HIDDEN_Y = 500
+const SHEET_HIDDEN_Y = 420
 
 export function QuickAddSheet({ visible, onClose, onSelect }: QuickAddSheetProps) {
   const { colors } = useThemeColor()
@@ -62,8 +52,6 @@ export function QuickAddSheet({ visible, onClose, onSelect }: QuickAddSheetProps
     setMounted(true)
   }
 
-  // Mount on open, play the exit animation before unmounting on close so the
-  // dim backdrop fades out instead of vanishing mid-slide.
   useEffect(() => {
     if (visible) {
       exitAnim.current?.stop()
@@ -76,13 +64,13 @@ export function QuickAddSheet({ visible, onClose, onSelect }: QuickAddSheetProps
     exitAnim.current = Animated.parallel([
       Animated.timing(backdropOpacity, {
         toValue: 0,
-        duration: 180,
+        duration: 140,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(sheetTranslate, {
         toValue: SHEET_HIDDEN_Y,
-        duration: 220,
+        duration: 180,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: true,
       }),
@@ -93,7 +81,6 @@ export function QuickAddSheet({ visible, onClose, onSelect }: QuickAddSheetProps
     })
   }, [visible, mounted, backdropOpacity, sheetTranslate])
 
-  // Enter animation once mounted.
   useEffect(() => {
     if (mounted && visible) {
       backdropOpacity.setValue(0)
@@ -101,13 +88,13 @@ export function QuickAddSheet({ visible, onClose, onSelect }: QuickAddSheetProps
       Animated.parallel([
         Animated.timing(backdropOpacity, {
           toValue: 1,
-          duration: 200,
+          duration: 160,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(sheetTranslate, {
           toValue: 0,
-          duration: 260,
+          duration: 200,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
@@ -132,7 +119,7 @@ export function QuickAddSheet({ visible, onClose, onSelect }: QuickAddSheetProps
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(0,0,0,0.6)",
+            backgroundColor: "rgba(10,10,15,0.72)",
             opacity: backdropOpacity,
           }}
         >
@@ -141,14 +128,13 @@ export function QuickAddSheet({ visible, onClose, onSelect }: QuickAddSheetProps
         <Animated.View
           style={{
             backgroundColor: colors.card,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            borderWidth: 1,
-            borderBottomWidth: 0,
+            borderTopLeftRadius: Radii.overlay,
+            borderTopRightRadius: Radii.overlay,
+            borderTopWidth: 1,
             borderColor: colors.border,
-            padding: 16,
+            paddingHorizontal: 18,
+            paddingTop: 14,
             paddingBottom: 32,
-            gap: 12,
             transform: [{ translateY: sheetTranslate }],
           }}
         >
@@ -157,70 +143,52 @@ export function QuickAddSheet({ visible, onClose, onSelect }: QuickAddSheetProps
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
+              paddingBottom: 10,
             }}
           >
-            <Text style={{ fontSize: 18, fontWeight: "600", letterSpacing: -0.4, color: colors.text }}>
-              Quick Add
+            <Text style={{ fontSize: 15, fontWeight: "500", color: colors.text }}>
+              New
             </Text>
             <TouchableOpacity
               onPress={onClose}
               accessibilityLabel="Close quick add"
               style={{
-                width: 28,
-                height: 28,
-                borderRadius: 999,
-                backgroundColor: colors.surfaceInset,
+                width: 44,
+                height: 44,
                 alignItems: "center",
                 justifyContent: "center",
+                marginRight: -10,
               }}
             >
               <X size={16} color={colors.mutedText} />
             </TouchableOpacity>
           </View>
 
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {options.map((opt) => {
-              const Icon = opt.icon
-              return (
-                <TouchableOpacity
-                  key={opt.kind}
-                  activeOpacity={0.7}
-                  onPress={() => onSelect(opt.kind)}
-                  accessibilityLabel={`Add ${opt.label}`}
-                  style={{
-                    width: "48.5%",
-                    backgroundColor: colors.surfaceInset,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 18,
-                    padding: 14,
-                    gap: 10,
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 999,
-                      backgroundColor: colors.surfaceHover,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Icon size={17} color={colors.text} />
-                  </View>
-                  <View>
-                    <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>
-                      {opt.label}
-                    </Text>
-                    <Text style={{ fontSize: 11, color: colors.mutedText, marginTop: 2 }}>
-                      {opt.detail}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              )
-            })}
-          </View>
+          {options.map((opt, idx) => (
+            <TouchableOpacity
+              key={opt.kind}
+              activeOpacity={0.75}
+              onPress={() => onSelect(opt.kind)}
+              accessibilityLabel={`Add ${opt.label}`}
+              style={{
+                minHeight: 54,
+                paddingVertical: 12,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                borderBottomWidth: idx === options.length - 1 ? 0 : 1,
+                borderBottomColor: colors.borderLight,
+              }}
+            >
+              <Text style={{ fontSize: 14, color: colors.text }}>
+                {opt.label}
+              </Text>
+              <Text style={{ fontSize: 12, color: colors.subtleText }}>
+                {opt.detail}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </Animated.View>
       </View>
     </Modal>

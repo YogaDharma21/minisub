@@ -1,10 +1,7 @@
 import { useState, useMemo } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { getSymbol } from "@/lib/constants"
-import { DynamicIcon } from "@/components/dynamic-icon"
-import { convertAndFormat, formatCurrencyAmount } from "@/lib/currency"
+import { formatCurrencyAmount } from "@/lib/currency"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 
 export type CalendarEventType = "start" | "renewal" | "trial_end" | "end"
@@ -46,14 +43,6 @@ const eventPriority: Record<CalendarEventType, number> = {
   end: 4,
 }
 
-function getEventDotClass(eventType: CalendarEventType, isTodayCell: boolean): string {
-  const isEndEvent = eventType === "end" || eventType === "trial_end"
-  if (isTodayCell) {
-    return isEndEvent ? "bg-background/50" : "bg-background/80"
-  }
-  return isEndEvent ? "bg-warning" : "bg-foreground/70"
-}
-
 function parseLocalDate(dateStr: string): Date {
   const parts = dateStr.split("-").map(Number)
   const y = parts[0]
@@ -63,9 +52,9 @@ function parseLocalDate(dateStr: string): Date {
 }
 
 export function CalendarGrid({ subscriptions, onSelectSubscription }: CalendarGridProps) {
-  const { primaryCurrency, rates } = usePrimaryCurrency()
+  const { primaryCurrency } = usePrimaryCurrency()
   const [currentDate, setCurrentDate] = useState(new Date())
-  const [selectedDay, setSelectedDay] = useState<number | null>(new Date().getDate())
+  const [selectedDay, setSelectedDay] = useState<number>(new Date().getDate())
 
   const year = currentDate.getFullYear()
   const month = currentDate.getMonth()
@@ -76,8 +65,8 @@ export function CalendarGrid({ subscriptions, onSelectSubscription }: CalendarGr
   })
 
   const firstDay = new Date(year, month, 1).getDay()
+  const mondayOffset = (firstDay + 6) % 7
   const daysInMonth = new Date(year, month + 1, 0).getDate()
-  const daysInPrevMonth = new Date(year, month, 0).getDate()
 
   const billingDays = useMemo(() => {
     const map: Record<number, CalendarDayEvent[]> = {}
@@ -110,31 +99,18 @@ export function CalendarGrid({ subscriptions, onSelectSubscription }: CalendarGr
       const monthStart = new Date(year, month, 1)
       const monthEnd = new Date(year, month, daysInMonth, 23, 59, 59)
 
-      // 1. Subscription Start Date Event
       if (subStart.getFullYear() === year && subStart.getMonth() === month) {
-        addEvent(subStart.getDate(), {
-          subscription: sub,
-          eventType: "start",
-        })
+        addEvent(subStart.getDate(), { subscription: sub, eventType: "start" })
       }
 
-      // 2. Trial End Date Event
       if (trialEnd && trialEnd.getFullYear() === year && trialEnd.getMonth() === month) {
-        addEvent(trialEnd.getDate(), {
-          subscription: sub,
-          eventType: "trial_end",
-        })
+        addEvent(trialEnd.getDate(), { subscription: sub, eventType: "trial_end" })
       }
 
-      // 3. Subscription End Date Event
       if (subEnd && subEnd.getFullYear() === year && subEnd.getMonth() === month) {
-        addEvent(subEnd.getDate(), {
-          subscription: sub,
-          eventType: "end",
-        })
+        addEvent(subEnd.getDate(), { subscription: sub, eventType: "end" })
       }
 
-      // 4. Recurring Billing / Renewal Dates
       if (subEnd && subEnd < monthStart) return
       if (subStart > monthEnd) return
 
@@ -142,8 +118,7 @@ export function CalendarGrid({ subscriptions, onSelectSubscription }: CalendarGr
 
       if (cycle === "monthly") {
         if (monthDiff > 0) {
-          const originalDay = subStart.getDate()
-          const targetDay = Math.min(originalDay, daysInMonth)
+          const targetDay = Math.min(subStart.getDate(), daysInMonth)
           const candDate = new Date(year, month, targetDay)
           if (!subEnd || candDate <= subEnd) {
             addEvent(targetDay, { subscription: sub, eventType: "renewal" })
@@ -151,8 +126,7 @@ export function CalendarGrid({ subscriptions, onSelectSubscription }: CalendarGr
         }
       } else if (cycle === "quarterly") {
         if (monthDiff > 0 && monthDiff % 3 === 0) {
-          const originalDay = subStart.getDate()
-          const targetDay = Math.min(originalDay, daysInMonth)
+          const targetDay = Math.min(subStart.getDate(), daysInMonth)
           const candDate = new Date(year, month, targetDay)
           if (!subEnd || candDate <= subEnd) {
             addEvent(targetDay, { subscription: sub, eventType: "renewal" })
@@ -160,8 +134,7 @@ export function CalendarGrid({ subscriptions, onSelectSubscription }: CalendarGr
         }
       } else if (cycle === "semi-annual") {
         if (monthDiff > 0 && monthDiff % 6 === 0) {
-          const originalDay = subStart.getDate()
-          const targetDay = Math.min(originalDay, daysInMonth)
+          const targetDay = Math.min(subStart.getDate(), daysInMonth)
           const candDate = new Date(year, month, targetDay)
           if (!subEnd || candDate <= subEnd) {
             addEvent(targetDay, { subscription: sub, eventType: "renewal" })
@@ -169,8 +142,7 @@ export function CalendarGrid({ subscriptions, onSelectSubscription }: CalendarGr
         }
       } else if (cycle === "yearly") {
         if (subStart.getMonth() === month && year > subStart.getFullYear()) {
-          const originalDay = subStart.getDate()
-          const targetDay = Math.min(originalDay, daysInMonth)
+          const targetDay = Math.min(subStart.getDate(), daysInMonth)
           const candDate = new Date(year, month, targetDay)
           if (!subEnd || candDate <= subEnd) {
             addEvent(targetDay, { subscription: sub, eventType: "renewal" })
@@ -195,19 +167,17 @@ export function CalendarGrid({ subscriptions, onSelectSubscription }: CalendarGr
             addEvent(d, { subscription: sub, eventType: "renewal" })
           }
         }
-      } else if (cycle === "none") {
-        // One-time subscription has no recurring renewals
-      } else {
+      } else if (cycle !== "none") {
         const nbDate = parseLocalDate(sub.nextBilling)
         if (nbDate.getFullYear() === year && nbDate.getMonth() === month) {
-          if (nbDate.getTime() === subStart.getTime()) {
-            addEvent(nbDate.getDate(), { subscription: sub, eventType: "start" })
-          } else {
-            addEvent(nbDate.getDate(), { subscription: sub, eventType: "renewal" })
-          }
+          addEvent(nbDate.getDate(), {
+            subscription: sub,
+            eventType: nbDate.getTime() === subStart.getTime() ? "start" : "renewal",
+          })
         }
       }
     })
+
     Object.keys(map).forEach((key) => {
       const d = Number(key)
       map[d].sort((a, b) => eventPriority[a.eventType] - eventPriority[b.eventType])
@@ -215,268 +185,117 @@ export function CalendarGrid({ subscriptions, onSelectSubscription }: CalendarGr
     return map
   }, [subscriptions, year, month, daysInMonth])
 
-  const today = new Date()
-  const isToday = (day: number) =>
-    today.getFullYear() === year &&
-    today.getMonth() === month &&
-    today.getDate() === day
-
   const prevMonth = () => {
     setCurrentDate(new Date(year, month - 1, 1))
-    setSelectedDay(null)
+    setSelectedDay(1)
   }
 
   const nextMonth = () => {
     setCurrentDate(new Date(year, month + 1, 1))
-    setSelectedDay(null)
+    setSelectedDay(1)
   }
 
-  const days: Array<{ day: number; isCurrentMonth: boolean }> = []
-
-  for (let i = firstDay - 1; i >= 0; i--) {
-    days.push({ day: daysInPrevMonth - i, isCurrentMonth: false })
-  }
-  for (let d = 1; d <= daysInMonth; d++) {
-    days.push({ day: d, isCurrentMonth: true })
-  }
-  const remaining = days.length % 7 === 0 ? 0 : 7 - (days.length % 7)
-  for (let i = 1; i <= remaining; i++) {
-    days.push({ day: i, isCurrentMonth: false })
-  }
-
-  const selectedEvents = selectedDay ? billingDays[selectedDay] || [] : []
-
-  const getHeaderTitle = () => {
-    if (selectedEvents.length === 0) {
-      return "No subscriptions"
-    }
-
-    const startCount = selectedEvents.filter((e) => e.eventType === "start").length
-    const renewalCount = selectedEvents.filter((e) => e.eventType === "renewal").length
-    const trialEndCount = selectedEvents.filter((e) => e.eventType === "trial_end").length
-    const endCount = selectedEvents.filter((e) => e.eventType === "end").length
-
-    if (startCount === selectedEvents.length) {
-      if (selectedEvents.length === 1) {
-        return selectedEvents[0].subscription.isTrial
-          ? "1 trial starts"
-          : "1 subscription starts"
-      }
-      return `${selectedEvents.length} subscriptions starting`
-    }
-
-    if (renewalCount === selectedEvents.length) {
-      return `${selectedEvents.length} subscription${selectedEvents.length > 1 ? "s" : ""} due`
-    }
-
-    if (trialEndCount === selectedEvents.length) {
-      return `${selectedEvents.length} trial${selectedEvents.length > 1 ? "s" : ""} ending`
-    }
-
-    if (endCount === selectedEvents.length) {
-      return `${selectedEvents.length} subscription${selectedEvents.length > 1 ? "s" : ""} ending`
-    }
-
-    return `${selectedEvents.length} subscriptions scheduled`
+  const selectedEvents = billingDays[selectedDay] || []
+  const labelForEvent = (type: CalendarEventType) => {
+    if (type === "start") return "Starts"
+    if (type === "trial_end") return "Trial ends"
+    if (type === "end") return "Ends"
+    return "Due"
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div className="surface relative overflow-hidden p-4 sm:p-5 lg:col-span-7">
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-[15px] font-medium tracking-tight">{monthName}</h3>
-          <div className="flex gap-2">
-            <Button variant="outline" size="icon-sm" onClick={prevMonth}>
-              <ChevronLeft className="size-4" />
-            </Button>
-            <Button variant="outline" size="icon-sm" onClick={nextMonth}>
-              <ChevronRight className="size-4" />
-            </Button>
-          </div>
-        </div>
-
-        <div className="mb-2 grid grid-cols-7 gap-1">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-            <div
-              key={d}
-              className="py-1 text-center text-[10px] uppercase tracking-[0.14em] text-muted-foreground"
-            >
-              {d}
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-7 gap-1">
-          {days.map((d, i) => {
-            const dayEvents = d.isCurrentMonth ? billingDays[d.day] : undefined
-            const hasSub = !!(dayEvents && dayEvents.length > 0)
-            const isSelected = selectedDay === d.day && d.isCurrentMonth
-            const isCurrentDayToday = d.isCurrentMonth && isToday(d.day)
-            return (
-              <button
-                key={i}
-                onClick={() => d.isCurrentMonth && setSelectedDay(d.day)}
-                disabled={!d.isCurrentMonth}
-                className={cn(
-                  "relative flex aspect-square items-center justify-center rounded-xl text-sm transition-all cursor-pointer select-none",
-                  !d.isCurrentMonth && "text-muted-foreground/30 pointer-events-none",
-                  d.isCurrentMonth && "hover:bg-foreground/[0.04]",
-                  isCurrentDayToday &&
-                    "bg-foreground font-medium text-background shadow-none",
-                  isSelected &&
-                    !isCurrentDayToday &&
-                    "border border-foreground bg-foreground/[0.04] font-medium",
-                  hasSub && "font-medium"
-                )}
-              >
-                {d.day}
-                {hasSub && dayEvents && (
-                  <div className="absolute bottom-1 flex items-center justify-center gap-1">
-                    {dayEvents.slice(0, 3).map((event, idx) => (
-                      <span
-                        key={idx}
-                        className={cn(
-                          "size-1.5 rounded-full transition-colors",
-                          getEventDotClass(event.eventType, isCurrentDayToday)
-                        )}
-                      />
-                    ))}
-                    {dayEvents.length > 3 && (
-                      <span
-                        className={cn(
-                          "size-1 rounded-full",
-                          isCurrentDayToday ? "bg-background/80" : "bg-muted-foreground/70"
-                        )}
-                      />
-                    )}
-                  </div>
-                )}
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Calendar Legend */}
-        <div className="mt-4 flex items-center justify-center gap-6 border-t border-border pt-3 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-foreground/70" />
-            <span>Start</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-warning" />
-            <span>End</span>
-          </div>
+    <div className="flex flex-col gap-9">
+      <div className="flex items-center justify-between gap-4">
+        <span className="mono text-[12px] text-[var(--fg-muted)]">{monthName}</span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={prevMonth}
+            aria-label="Previous month"
+            className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[var(--fg-muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--fg)]"
+          >
+            <ChevronLeft className="size-3.5" strokeWidth={1.5} />
+          </button>
+          <button
+            type="button"
+            onClick={nextMonth}
+            aria-label="Next month"
+            className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[var(--fg-muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--fg)]"
+          >
+            <ChevronRight className="size-3.5" strokeWidth={1.5} />
+          </button>
         </div>
       </div>
 
-      {selectedDay !== null && (
-        <div className="surface overflow-hidden lg:col-span-5">
-          <div className="border-b border-border p-4">
-            <h3 className="text-sm font-medium">{getHeaderTitle()}</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {new Date(year, month, selectedDay).toLocaleDateString("en-US", {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </p>
+      <div className="grid grid-cols-7 gap-1.5">
+        {["M", "T", "W", "T", "F", "S", "S"].map((d, idx) => (
+          <div
+            key={`${d}-${idx}`}
+            className="pb-1.5 text-center text-[11px] text-[var(--fg-subtle)]"
+          >
+            {d}
           </div>
-          <div className="p-2 space-y-1 max-h-[460px] overflow-y-auto">
-            {selectedEvents.length === 0 ? (
-              <div className="py-12 text-center text-xs text-muted-foreground">
-                No events or payments scheduled for this day
-              </div>
-            ) : (
-              selectedEvents.map(({ subscription: sub, eventType }) => {
-                const isTrial = !!sub.isTrial
-                const showConverted =
-                  primaryCurrency && primaryCurrency !== sub.currency
+        ))}
 
-                return (
-                  <div
-                    key={`${sub._id}-${eventType}`}
-                    onClick={() => onSelectSubscription?.(sub._id)}
-                    className="flex cursor-pointer items-center gap-3 rounded-xl p-3 transition-colors hover:bg-foreground/[0.03]"
-                  >
-                    <div
-                      className="surface-inset relative flex size-9 shrink-0 items-center justify-center rounded-full text-foreground/80"
-                    >
-                      <DynamicIcon
-                        name={sub.icon}
-                        className="size-4"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span
-                          className="truncate text-sm font-medium"
-                          title={sub.name}
-                        >
-                          {sub.name}
-                        </span>
+        {Array.from({ length: mondayOffset }).map((_, idx) => (
+          <div key={`empty-${idx}`} className="min-h-[48px]" />
+        ))}
 
-                        {eventType === "start" && (
-                          <span
-                            className={cn(
-                              "shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em]",
-                              isTrial
-                                ? "bg-positive/15 text-positive border-positive/30"
-                                : "border-border bg-foreground/[0.04] text-muted-foreground"
-                            )}
-                          >
-                            {isTrial ? "Trial Starts" : "Starts"}
-                          </span>
-                        )}
+        {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
+          const hasBill = Boolean(billingDays[day] && billingDays[day].length > 0)
+          const isSelected = selectedDay === day
+          return (
+            <button
+              key={day}
+              type="button"
+              onClick={() => setSelectedDay(day)}
+              aria-pressed={isSelected}
+              className={cn(
+                "mono flex min-h-[48px] cursor-pointer items-center justify-center rounded-[6px] text-[12px] transition-colors",
+                isSelected
+                  ? "bg-[var(--pigment)] text-[var(--pigment-fg)]"
+                  : hasBill
+                    ? "bg-[var(--pigment)]/25 text-[var(--fg)] hover:bg-[var(--pigment)]/40"
+                    : "text-[var(--fg-muted)] hover:bg-[var(--card)] hover:text-[var(--fg)]"
+              )}
+            >
+              {day}
+            </button>
+          )
+        })}
+      </div>
 
-                        {eventType === "trial_end" && (
-                          <span className="shrink-0 rounded-full border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] text-warning">
-                            Trial Ends
-                          </span>
-                        )}
-
-                        {eventType === "renewal" && (
-                          <span className="shrink-0 rounded-full border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] text-warning">
-                            Due
-                          </span>
-                        )}
-
-                        {eventType === "end" && (
-                          <span className="shrink-0 rounded-full border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] text-warning">
-                            Ends
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-muted-foreground mt-0.5 truncate">
-                        <span className="capitalize">{sub.category}</span>
-                        {sub.cycle && ` · ${sub.cycle}`}
-                        {sub.account && ` · ${sub.account}`}
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <div className="text-sm font-medium">
-                        {showConverted
-                          ? convertAndFormat(
-                              sub.price,
-                              sub.currency,
-                              primaryCurrency,
-                              rates
-                            )
-                          : formatCurrencyAmount(sub.price, sub.currency)}
-                      </div>
-                      {showConverted && (
-                        <div className="text-[10px] text-muted-foreground">
-                          ({getSymbol(sub.currency)}{sub.price})
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )
-              })
-            )}
+      <section className="flex flex-col gap-3">
+        <h2 className="label mono">Day {selectedDay}</h2>
+        {selectedEvents.length === 0 ? (
+          <p className="py-2 text-[13px] text-[var(--fg-subtle)]">
+            Nothing due on day {selectedDay}
+          </p>
+        ) : (
+          <div className="flex flex-col">
+            {selectedEvents.map(({ subscription: sub, eventType }) => (
+              <button
+                key={`${sub._id}-${eventType}`}
+                type="button"
+                onClick={() => onSelectSubscription?.(sub._id)}
+                className="zen-row zen-row-hover cursor-pointer"
+              >
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate text-[14px] text-[var(--fg)]">
+                    {sub.name}
+                  </span>
+                  <span className="text-[12px] text-[var(--fg-subtle)] capitalize">
+                    {sub.category}, {labelForEvent(eventType)}
+                  </span>
+                </span>
+                <span className="mono shrink-0 whitespace-nowrap text-[13px] text-[var(--fg)]">
+                  {formatCurrencyAmount(sub.price, sub.currency || primaryCurrency)}
+                </span>
+              </button>
+            ))}
           </div>
-        </div>
-      )}
+        )}
+      </section>
     </div>
   )
 }

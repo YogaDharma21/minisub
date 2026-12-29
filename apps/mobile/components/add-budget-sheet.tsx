@@ -4,14 +4,15 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  TextInput,
   Modal,
 } from "react-native"
 import { useMutation, useQuery } from "convex/react"
 import { useAuth } from "@clerk/expo"
 import { api } from "@/convex/_generated/api"
 import { X } from "lucide-react-native"
-import { DynamicIcon } from "@/components/dynamic-icon"
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { Radii, Type } from "@/constants/theme"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert } from "@/hooks/use-alert"
@@ -43,20 +44,16 @@ export function AddBudgetSheet({ visible, onClose }: AddBudgetSheetProps) {
   const availableCategories = expenseCategories.filter((c) => !usedCategories.has(c.value))
   const categoryOptions = availableCategories.length > 0 ? availableCategories : expenseCategories
 
-  const resetForm = () => {
+  const handleClose = () => {
     setCategory("food")
     setAmount("")
-  }
-
-  const handleClose = () => {
-    resetForm()
     onClose()
   }
 
   const handleSave = async () => {
     const parsed = parseFloat(amount)
     if (isNaN(parsed) || parsed <= 0) {
-      showToast("Please enter a valid budget amount", "error")
+      showToast("Enter a valid amount", "error")
       return
     }
     try {
@@ -73,16 +70,18 @@ export function AddBudgetSheet({ visible, onClose }: AddBudgetSheetProps) {
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="fade"
       onRequestClose={handleClose}
     >
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }}>
+      <View style={{ flex: 1, backgroundColor: "rgba(10,10,15,0.72)", justifyContent: "flex-end" }}>
         <TouchableOpacity activeOpacity={1} onPress={handleClose} style={{ flex: 1 }} />
         <View
           style={{
-            backgroundColor: colors.background,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
+            backgroundColor: colors.card,
+            borderTopWidth: 1,
+            borderColor: colors.border,
+            borderTopLeftRadius: Radii.overlay,
+            borderTopRightRadius: Radii.overlay,
             maxHeight: "90%",
             paddingBottom: 28,
           }}
@@ -92,112 +91,75 @@ export function AddBudgetSheet({ visible, onClose }: AddBudgetSheetProps) {
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              paddingHorizontal: 16,
-              paddingVertical: 14,
+              paddingHorizontal: 18,
+              paddingVertical: 12,
               borderBottomWidth: 1,
               borderBottomColor: colors.borderLight,
             }}
           >
-            <Text style={{ fontSize: 18, fontWeight: "600", letterSpacing: -0.4, color: colors.text }}>
-              Set Budget
+            <Text style={{ fontSize: 15, fontWeight: "500", color: colors.text }}>
+              Add budget
             </Text>
             <TouchableOpacity
               onPress={handleClose}
+              accessibilityLabel="Close dialog"
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 15,
-                backgroundColor: colors.surfaceInset,
+                width: 44,
+                height: 44,
                 alignItems: "center",
                 justifyContent: "center",
+                marginRight: -10,
               }}
             >
-              <X size={15} color={colors.text} />
+              <X size={16} color={colors.mutedText} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }} keyboardShouldPersistTaps="handled">
-            <View style={{ gap: 6 }}>
-              <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>CATEGORY</Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {categoryOptions.map((c) => (
-                  <TouchableOpacity
-                    key={c.value}
-                    onPress={() => setCategory(c.value)}
-                    style={{
-                      width: "48.5%",
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 6,
-                      paddingHorizontal: 10,
-                      paddingVertical: 7,
-                      borderRadius: 14,
-                      backgroundColor: category === c.value ? colors.surfaceHover : colors.surfaceInset,
-                      borderWidth: category === c.value ? 1.5 : 0,
-                      borderColor: colors.primary,
-                    }}
-                  >
-                    <View
+          <ScrollView contentContainerStyle={{ padding: 18, gap: 16 }} keyboardShouldPersistTaps="handled">
+            <View style={{ gap: 8 }}>
+              <Text style={[Type.label, { color: colors.mutedText }]}>Category</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {categoryOptions.map((c) => {
+                  const active = category === c.value
+                  return (
+                    <TouchableOpacity
+                      key={c.value}
+                      onPress={() => setCategory(c.value)}
                       style={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: 6,
-                        backgroundColor: category === c.value ? colors.background : colors.surfaceHover,
-                        alignItems: "center",
+                        minHeight: 36,
                         justifyContent: "center",
+                        paddingHorizontal: 12,
+                        borderRadius: Radii.control,
+                        backgroundColor: active ? colors.surfaceHover : colors.well,
                       }}
                     >
-                      <DynamicIcon name={c.icon} size={12} color={colors.text} />
-                    </View>
-                    <Text
-                      numberOfLines={1}
-                      style={{ fontSize: 11, fontWeight: "600", color: colors.text, flex: 1 }}
-                    >
-                      {c.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: active ? "500" : "400",
+                          color: active ? colors.text : colors.mutedText,
+                        }}
+                      >
+                        {c.label}
+                      </Text>
+                    </TouchableOpacity>
+                  )
+                })}
               </View>
             </View>
 
-            <View style={{ gap: 4 }}>
-              <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>
-                MONTHLY CAP ({primaryCurrency})
-              </Text>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <TextInput
-                  value={amount}
-                  onChangeText={setAmount}
-                  keyboardType="numeric"
-                  placeholder={`Monthly cap in ${primaryCurrency}`}
-                  placeholderTextColor={colors.mutedText}
-                  style={{
-                    flex: 1,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 14,
-                    paddingHorizontal: 10,
-                    paddingVertical: 9,
-                    fontSize: 14,
-                    color: colors.text,
-                    backgroundColor: colors.surfaceInset,
-                  }}
-                />
-                <TouchableOpacity
-                  onPress={handleSave}
-                  style={{
-                    backgroundColor: colors.primary,
-                    paddingHorizontal: 20,
-                    borderRadius: 14,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text style={{ fontSize: 13, fontWeight: "500", color: colors.primaryForeground }}>
-                    Set
-                  </Text>
-                </TouchableOpacity>
-              </View>
+            <Input
+              label={`Monthly cap ${primaryCurrency}`}
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="numeric"
+              placeholder="1000000"
+              style={Type.numeral}
+            />
+
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 10 }}>
+              <Button variant="ghost" onPress={handleClose}>Cancel</Button>
+              <Button onPress={handleSave}>Save budget</Button>
             </View>
           </ScrollView>
         </View>

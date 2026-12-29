@@ -3,32 +3,9 @@ import { useQuery, useMutation } from "convex/react"
 import { useAuth } from "@clerk/clerk-react"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
-import {
-  ArrowLeft,
-  Pencil,
-  Pause,
-  Play,
-  Copy,
-  Trash2,
-  DollarSign,
-  ExternalLink,
-  Sparkles,
-  Link2,
-  CreditCard,
-  Users,
-  Check,
-  TrendingUp,
-  FileText,
-  Upload,
-  MessageSquare,
-  Paperclip,
-  History,
-  Wallet,
-} from "lucide-react"
+import { Check, ChevronLeft, ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
 import {
   Dialog,
   DialogContent,
@@ -37,7 +14,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog"
 import { IconPicker } from "@/components/icon-picker"
-import { DynamicIcon } from "@/components/dynamic-icon"
 import { toast } from "sonner"
 import { cn, isCardExpired } from "@/lib/utils"
 import {
@@ -45,13 +21,22 @@ import {
   currencies,
   billingCycles,
   getSymbol,
-  categoryColors,
 } from "@/lib/constants"
-import { format, differenceInDays } from "date-fns"
-import { convertAndFormat } from "@/lib/currency"
+import { format } from "date-fns"
+import { convertAndFormat, formatCurrencyAmount } from "@/lib/currency"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { SubscriptionDetailSkeleton } from "@/components/subscription-detail-skeleton"
 import { RecordPaymentDialog } from "@/components/record-payment-dialog"
+
+function safeHttpUrl(raw?: string | null): string | null {
+  if (!raw) return null
+  try {
+    const u = new URL(raw)
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null
+  } catch {
+    return null
+  }
+}
 
 interface SubscriptionDetailViewProps {
   subscriptionId: string
@@ -66,6 +51,7 @@ export function SubscriptionDetailView({
 }: SubscriptionDetailViewProps) {
   const { isSignedIn } = useAuth()
   const [editing, setEditing] = useState(false)
+  const [showMore, setShowMore] = useState(false)
   const [iconOpen, setIconOpen] = useState(false)
   const [recordPaymentOpen, setRecordPaymentOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
@@ -119,11 +105,11 @@ export function SubscriptionDetailView({
   const [editSplitMembers, setEditSplitMembers] = useState<
     Array<{ name: string; shareAmount: number; isPaid?: boolean }>
   >([])
+
   const [cancelUrlModalOpen, setCancelUrlModalOpen] = useState(false)
   const [tempCancelUrl, setTempCancelUrl] = useState("")
   const [savingCancelUrl, setSavingCancelUrl] = useState(false)
 
-  // Payment History Edit/Delete State
   const [editingPayment, setEditingPayment] = useState<{
     _id: string
     name: string
@@ -135,15 +121,7 @@ export function SubscriptionDetailView({
   const [editPaymentCurrency, setEditPaymentCurrency] = useState("USD")
   const [editPaymentDate, setEditPaymentDate] = useState("")
   const [isUpdatingPayment, setIsUpdatingPayment] = useState(false)
-
-  const [deletingPayment, setDeletingPayment] = useState<{
-    _id: string
-    name: string
-    amount: number
-    currency: string
-    date: string
-  } | null>(null)
-  const [isDeletingPayment, setIsDeletingPayment] = useState(false)
+  const [confirmDeletePayment, setConfirmDeletePayment] = useState(false)
 
   const handleOpenEditPayment = (p: {
     _id: string
@@ -153,6 +131,7 @@ export function SubscriptionDetailView({
     date: string
   }) => {
     setEditingPayment(p)
+    setConfirmDeletePayment(false)
     setEditPaymentAmount(p.amount.toString())
     setEditPaymentCurrency(p.currency)
     setEditPaymentDate(p.date)
@@ -162,11 +141,11 @@ export function SubscriptionDetailView({
     if (!editingPayment) return
     const parsedAmount = parseFloat(editPaymentAmount)
     if (isNaN(parsedAmount) || parsedAmount < 0) {
-      toast.error("Please enter a valid amount")
+      toast.error("Enter a valid amount")
       return
     }
     if (!editPaymentDate) {
-      toast.error("Please select a date")
+      toast.error("Select a date")
       return
     }
     setIsUpdatingPayment(true)
@@ -177,31 +156,31 @@ export function SubscriptionDetailView({
         currency: editPaymentCurrency,
         date: editPaymentDate,
       })
-      toast.success("Payment record updated")
+      toast.success("Payment updated")
       setEditingPayment(null)
     } catch {
-      toast.error("Failed to update payment record")
+      toast.error("Failed to update payment")
     } finally {
       setIsUpdatingPayment(false)
     }
   }
 
   const handleConfirmDeletePayment = async () => {
-    if (!deletingPayment) return
-    setIsDeletingPayment(true)
+    if (!editingPayment) return
+    setIsUpdatingPayment(true)
     try {
       await removePaymentMutation({
-        id: deletingPayment._id as Id<"payments">,
+        id: editingPayment._id as Id<"payments">,
       })
-      toast.success("Payment record deleted")
-      setDeletingPayment(null)
+      toast.success("Payment deleted")
+      setConfirmDeletePayment(false)
+      setEditingPayment(null)
     } catch {
-      toast.error("Failed to delete payment record")
+      toast.error("Failed to delete payment")
     } finally {
-      setIsDeletingPayment(false)
+      setIsUpdatingPayment(false)
     }
   }
-
 
   const startEditing = () => {
     if (!sub) return
@@ -247,13 +226,13 @@ export function SubscriptionDetailView({
         isShared: editIsShared,
         totalPlanPrice: editTotalPlanPrice ? parseFloat(editTotalPlanPrice) : undefined,
         totalMembers: editTotalMembers ? parseInt(editTotalMembers) : undefined,
-        paymentMethodId: editPaymentMethodId || undefined,
+        paymentMethodId: editPaymentMethodId || "",
         splitMembers: editIsShared && editSplitMembers.length > 0 ? editSplitMembers : undefined,
       })
-      toast.success("Subscription updated successfully")
+      toast.success("Bill updated")
       setEditing(false)
     } catch {
-      toast.error("Failed to update subscription")
+      toast.error("Failed to update bill")
     }
   }
 
@@ -261,9 +240,9 @@ export function SubscriptionDetailView({
     if (!subscriptionId || !sub) return
     try {
       await suspendMutation({ id: subscriptionId as Id<"subscriptions"> })
-      toast.success(sub.isActive ? "Subscription paused" : "Subscription resumed")
+      toast.success(sub.isActive ? "Bill paused" : "Bill resumed")
     } catch {
-      toast.error("Failed to change subscription state")
+      toast.error("Failed to update status")
     }
   }
 
@@ -271,10 +250,10 @@ export function SubscriptionDetailView({
     if (!subscriptionId) return
     try {
       const newId = await cloneMutation({ id: subscriptionId as Id<"subscriptions"> })
-      toast.success("Subscription cloned!")
+      toast.success("Bill duplicated")
       onSelectSubscription?.(newId)
     } catch {
-      toast.error("Failed to clone subscription")
+      toast.error("Failed to duplicate bill")
     }
   }
 
@@ -282,10 +261,10 @@ export function SubscriptionDetailView({
     if (!subscriptionId) return
     try {
       await removeMutation({ id: subscriptionId as Id<"subscriptions"> })
-      toast.success("Subscription deleted")
+      toast.success("Bill deleted")
       onBack()
     } catch {
-      toast.error("Failed to delete subscription")
+      toast.error("Failed to delete bill")
     }
   }
 
@@ -300,14 +279,14 @@ export function SubscriptionDetailView({
       id: subscriptionId as Id<"subscriptions">,
       splitMembers: updated,
     })
-    toast.success(`Updated status for ${updated[idx].name}`)
+    toast.success(`Updated ${updated[idx].name}`)
   }
 
   const handleCopyPaymentReminder = (member: { name: string; shareAmount: number }) => {
     const formattedAmount = `${getSymbol(sub?.currency || "USD")}${member.shareAmount}`
-    const text = `Hey ${member.name}, your share for ${sub?.name || "our subscription"} this month is ${formattedAmount}. Please transfer when convenient. Thank you!`
+    const text = `Hey ${member.name}, your share for ${sub?.name || "this bill"} this month is ${formattedAmount}.`
     navigator.clipboard.writeText(text)
-    toast.success(`Copied reminder for ${member.name}!`)
+    toast.success(`Copied reminder for ${member.name}`)
   }
 
   const handleReceiptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -329,9 +308,9 @@ export function SubscriptionDetailView({
         receiptStorageId: storageId,
         receiptFileName: file.name,
       })
-      toast.success("Receipt invoice uploaded successfully")
+      toast.success("Receipt uploaded")
     } catch {
-      toast.error("Failed to upload invoice file")
+      toast.error("Failed to upload receipt")
     } finally {
       setUploadingReceipt(false)
       if (e.target) e.target.value = ""
@@ -346,21 +325,9 @@ export function SubscriptionDetailView({
         receiptStorageId: undefined,
         receiptFileName: "",
       })
-      toast.success("Receipt invoice removed")
+      toast.success("Receipt removed")
     } catch {
       toast.error("Failed to remove receipt")
-    }
-  }
-
-  const handleUpdateCancelUrl = async (subId: string, url: string) => {
-    try {
-      await updateMutation({
-        id: subId as Id<"subscriptions">,
-        cancelUrl: url.trim() || undefined,
-      })
-      toast.success("Cancellation page URL updated")
-    } catch {
-      toast.error("Failed to update cancellation URL")
     }
   }
 
@@ -373,27 +340,38 @@ export function SubscriptionDetailView({
     if (!sub || !subscriptionId) return
     setSavingCancelUrl(true)
     try {
-      await handleUpdateCancelUrl(subscriptionId, tempCancelUrl)
+      await updateMutation({
+        id: subscriptionId as Id<"subscriptions">,
+        cancelUrl: tempCancelUrl.trim(),
+      })
+      toast.success("Cancel link saved")
       setCancelUrlModalOpen(false)
+    } catch {
+      toast.error("Failed to save cancel link")
     } finally {
       setSavingCancelUrl(false)
     }
   }
 
   const openUrl = (url: string) => {
+    const safe = safeHttpUrl(url)
+    if (!safe) {
+      toast.error("Invalid URL scheme")
+      return
+    }
     if (window.electronAPI?.openExternal) {
-      window.electronAPI.openExternal(url)
+      window.electronAPI.openExternal(safe)
     } else {
-      window.open(url, "_blank", "noopener,noreferrer")
+      window.open(safe, "_blank", "noopener,noreferrer")
     }
   }
 
   if (sub === null) {
     return (
-      <div className="py-16 text-center">
-        <p className="text-muted-foreground">Subscription not found.</p>
-        <Button variant="outline" className="mt-4" onClick={onBack}>
-          Back to Dashboard
+      <div className="mx-auto max-w-[880px] py-16 text-center">
+        <p className="text-[13px] text-[var(--fg-muted)]">Bill not found</p>
+        <Button variant="outline" size="sm" className="mt-4" onClick={onBack}>
+          Back to bills
         </Button>
       </div>
     )
@@ -403,40 +381,15 @@ export function SubscriptionDetailView({
     return <SubscriptionDetailSkeleton />
   }
 
-  const currentIcon = editing ? editIcon || sub.icon : sub.icon
-  const nativeYearlyCost =
-    sub.cycle === "monthly"
-      ? sub.price * 12
-      : sub.cycle === "yearly"
-      ? sub.price
-      : sub.cycle === "weekly"
-      ? sub.price * 52
-      : sub.price * 365
-
-  let trialDaysLeft: number | null = null
-  if (sub.isTrial && sub.trialEndDate) {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const tEnd = new Date(sub.trialEndDate)
-    tEnd.setHours(0, 0, 0, 0)
-    trialDaysLeft = Math.max(0, differenceInDays(tEnd, today))
-  }
-
   const linkedCard = paymentMethods?.find((pm) => pm._id === sub.paymentMethodId)
   const linkedAccount = accounts?.find((acc) => acc._id === sub.accountId)
-
   const priceHistory = sub.priceHistory || []
-  const originalPriceEntry = priceHistory[0]
-  const hasPriceHike =
-    originalPriceEntry &&
-    priceHistory.length > 1 &&
-    sub.price > originalPriceEntry.price
-  const priceHikeDiff = hasPriceHike
-    ? Math.round(((sub.price - originalPriceEntry.price) / originalPriceEntry.price) * 100)
-    : 0
+  const cycleLabel = sub.cycle.charAt(0).toUpperCase() + sub.cycle.slice(1)
+  const statusLabel = sub.isActive === false ? "Canceled" : sub.isTrial ? "Trial" : "Active"
+  const nextDate = sub.isTrial && sub.trialEndDate ? sub.trialEndDate : sub.nextBilling
 
   return (
-    <div className="max-w-2xl mx-auto space-y-4 pb-12">
+    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-9 pb-16">
       <input
         ref={receiptInputRef}
         type="file"
@@ -445,877 +398,488 @@ export function SubscriptionDetailView({
         onChange={handleReceiptUpload}
       />
 
-      <div className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
+      <div>
+        <button
+          type="button"
           onClick={onBack}
-          className="cursor-pointer"
+          className="inline-flex cursor-pointer items-center gap-1 text-[12px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
         >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <h1 className="flex-1 text-lg font-medium">Subscription Details</h1>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={editing ? () => setEditing(false) : startEditing}
-          className="cursor-pointer"
-        >
-          <Pencil className="size-4" />
-        </Button>
+          <ChevronLeft className="size-3.5" strokeWidth={1.5} />
+          <span>Bills</span>
+        </button>
       </div>
 
-      {sub.isTrial && (
-        <div className="flex items-center justify-between surface-inset p-3.5 text-xs text-foreground">
-          <div className="flex items-center gap-2.5">
-            <Sparkles className="size-4 shrink-0 text-foreground" />
-            <div>
-              <p className="font-medium">Active Free Trial</p>
-              <p className="text-[11px] text-muted-foreground">
-                {sub.trialEndDate
-                  ? `Expires on ${format(new Date(sub.trialEndDate), "MMM d, yyyy")} (${trialDaysLeft} days left)`
-                  : "Trial subscription mode"}
-              </p>
-            </div>
-          </div>
+      <section className="flex flex-col gap-2.5">
+        <h1 className="page-title">{sub.name}</h1>
+        <div className="balance-lg">
+          {formatCurrencyAmount(sub.price, sub.currency)}
         </div>
-      )}
+        <div className="mono flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--fg-muted)]">
+          <span>{cycleLabel}</span>
+          <span>{sub.isActive === false ? "Canceled" : `Next ${nextDate}`}</span>
+          <span>{statusLabel}</span>
+        </div>
+      </section>
 
-      {/* Main Card Header */}
-      <div className="surface p-5 sm:p-6">
-        <div className="flex items-center gap-4">
+      <section className="focal-slab flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <Button onClick={() => setRecordPaymentOpen(true)}>
+          Mark paid
+        </Button>
+
+        <div className="flex flex-wrap items-center gap-5">
           <button
-            onClick={() => editing && setIconOpen(true)}
-            className={cn(
-              "flex surface-inset size-14 items-center justify-center rounded-full text-foreground shadow-none transition-transform",
-              editing && "cursor-pointer ring-2 ring-primary ring-offset-2 hover:scale-105"
-            )}
-            disabled={!editing}
+            type="button"
+            onClick={editing ? () => setEditing(false) : startEditing}
+            className="cursor-pointer text-[12px] text-[var(--pigment-fg)] hover:opacity-80"
           >
-            <DynamicIcon
-              name={currentIcon}
-              className="size-7"
-            />
+            {editing ? "Done" : "Edit"}
           </button>
-          <div className="flex-1 min-w-0">
-            {editing ? (
+          <button
+            type="button"
+            onClick={handleSuspend}
+            className="cursor-pointer text-[12px] text-[var(--pigment-fg)] hover:opacity-80"
+          >
+            {sub.isActive === false ? "Resume" : "Pause"}
+          </button>
+          <button
+            type="button"
+            onClick={sub.cancelUrl ? () => openUrl(sub.cancelUrl!) : handleOpenCancelUrlModal}
+            className="inline-flex cursor-pointer items-center gap-1 text-[12px] text-[var(--pigment-fg)] hover:opacity-80"
+          >
+            <span>Cancel URL</span>
+            {sub.cancelUrl && <ExternalLink className="size-3" strokeWidth={1.5} />}
+          </button>
+        </div>
+      </section>
+
+      {editing && (
+        <section className="surface-inset flex flex-col gap-4 p-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Name</span>
               <Input
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
-                className="mb-1 text-base font-medium"
+                className="bg-[var(--surface)]"
               />
-            ) : (
-              <h2 className="text-lg font-medium truncate">{sub.name}</h2>
-            )}
-            <div className="flex flex-wrap items-center gap-2 mt-1">
-              {editing ? (
-                <select
-                  value={editCategory}
-                  onChange={(e) => setEditCategory(e.target.value)}
-                  className="rounded-full surface-inset px-2 py-1 text-xs"
-                >
-                  {categories
-                    .filter((c) => c.value !== "all")
-                    .map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.label}
-                      </option>
-                    ))}
-                </select>
-              ) : (
-                <Badge
-                  variant="secondary"
-                  className="text-xs rounded-full"
-                  style={{
-                    backgroundColor: categoryColors[sub.category] + "20",
-                    color: categoryColors[sub.category],
-                  }}
-                >
-                  {sub.category}
-                </Badge>
-              )}
-
-              {sub.isTrial && (
-                <Badge variant="outline" className="bg-muted/60 text-foreground border-border text-xs font-medium rounded-full">
-                  FREE TRIAL
-                </Badge>
-              )}
-
-              {sub.isShared && (
-                <Badge variant="outline" className="bg-muted/60 text-foreground border-border text-xs font-medium rounded-full">
-                  SPLIT PLAN {sub.totalMembers ? `(1/${sub.totalMembers})` : ""}
-                </Badge>
-              )}
-
-              {hasPriceHike && (
-                <Badge variant="outline" className="bg-muted/60 text-foreground border-border text-xs font-medium rounded-full">
-                  +{priceHikeDiff}% PRICE HIKE
-                </Badge>
-              )}
-
-              <Badge
-                variant={sub.isActive ? "default" : "destructive"}
-                className="text-xs rounded-full"
-              >
-                {sub.isActive ? "Active" : "Suspended"}
-              </Badge>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Quick Metrics */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-xl bg-muted/50 border border-border/60 p-3 text-center">
-          <div className="text-sm font-medium text-foreground truncate">
-            {convertAndFormat(
-              editing ? parseFloat(editPrice || "0") : sub.price,
-              editing ? editCurrency : sub.currency,
-              primaryCurrency,
-              rates
-            )}
-          </div>
-          <div className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground font-medium mt-0.5">
-            Price ({primaryCurrency})
-          </div>
-        </div>
-        <div className="rounded-xl bg-muted/50 border border-border/60 p-3 text-center">
-          <div className="text-sm font-medium truncate">
-            {editing
-              ? editCycle.charAt(0).toUpperCase() + editCycle.slice(1)
-              : sub.cycle.charAt(0).toUpperCase() + sub.cycle.slice(1)}
-          </div>
-          <div className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground font-medium mt-0.5">
-            Cycle
-          </div>
-        </div>
-        <div className="rounded-xl bg-muted/50 border border-border/60 p-3 text-center">
-          <div className="text-sm font-medium text-foreground truncate">
-            {convertAndFormat(
-              nativeYearlyCost,
-              sub.currency,
-              primaryCurrency,
-              rates
-            )}
-          </div>
-          <div className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground font-medium mt-0.5">
-            Yearly Total
-          </div>
-        </div>
-      </div>
-
-      {/* Editing Form */}
-      {editing ? (
-        <div className="space-y-4 surface p-4">
-          <div className="flex items-center justify-between rounded-xl bg-positive/10 p-3 border border-positive/30">
-            <span className="text-xs font-medium text-positive">
-              Free Trial Subscription
-            </span>
-            <input
-              type="checkbox"
-              checked={editIsTrial}
-              onChange={(e) => setEditIsTrial(e.target.checked)}
-              className="size-4 rounded accent-foreground cursor-pointer"
-            />
-          </div>
-
-          {editIsTrial && (
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-positive">
-                Trial End Date
-              </label>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Amount</span>
               <Input
-                type="date"
-                value={editTrialEndDate}
-                onChange={(e) => setEditTrialEndDate(e.target.value)}
-              />
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-medium">Price</label>
-              <Input
-                type="number"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 value={editPrice}
                 onChange={(e) => setEditPrice(e.target.value)}
+                className="mono bg-[var(--surface)]"
               />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium">Currency</label>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Currency</span>
               <select
                 value={editCurrency}
                 onChange={(e) => setEditCurrency(e.target.value)}
-                className="flex h-10 w-full rounded-xl border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] px-3 text-xs"
+                className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--surface)] px-3 text-[13px] text-[var(--fg)]"
               >
                 {currencies.map((c) => (
                   <option key={c.value} value={c.value}>
-                    {c.label}
+                    {c.value}
                   </option>
                 ))}
               </select>
-            </div>
-          </div>
-
-          {/* Payment Method Selector */}
-          <div className="space-y-1">
-            <label className="text-xs font-medium flex items-center gap-1">
-              <CreditCard className="size-3.5 text-primary" />
-              Linked Payment Method
             </label>
-            <select
-              value={editPaymentMethodId}
-              onChange={(e) => setEditPaymentMethodId(e.target.value)}
-              className="flex h-10 w-full rounded-xl border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] px-3 text-xs"
-            >
-              <option value="">No linked payment method</option>
-              {paymentMethods?.map((pm) => (
-                <option key={pm._id} value={pm._id}>
-                  {pm.name} {pm.last4 ? `(•••• ${pm.last4})` : ""}{isCardExpired(pm.expiryMonth, pm.expiryYear) ? " [Expired]" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Financial Account Selector (for balance & transaction deductions) */}
-          <div className="space-y-1">
-            <label className="text-xs font-medium flex items-center gap-1">
-              <Wallet className="size-3.5 text-primary" />
-              Payment Account (Financial Balance & Transaction Deduction)
-            </label>
-            <select
-              value={editAccountId}
-              onChange={(e) => setEditAccountId(e.target.value)}
-              className="flex h-10 w-full rounded-xl border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] px-3 text-xs"
-            >
-              <option value="">No linked account (Uses default on payment)</option>
-              {accounts
-                ?.filter((a) => !a.isArchived)
-                .map((acc) => (
-                  <option key={acc._id} value={acc._id}>
-                    {acc.name} ({acc.type}) - {acc.currency} {acc.balance.toLocaleString()}
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Cycle</span>
+              <select
+                value={editCycle}
+                onChange={(e) => setEditCycle(e.target.value)}
+                className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--surface)] px-3 text-[13px] text-[var(--fg)]"
+              >
+                {billingCycles.map((bc) => (
+                  <option key={bc.value} value={bc.value}>
+                    {bc.label}
                   </option>
                 ))}
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-medium">Billing Cycle</label>
-            <div className="grid grid-cols-3 gap-2">
-              {billingCycles.map((bc) => (
-                <button
-                  key={bc.value}
-                  type="button"
-                  onClick={() => setEditCycle(bc.value)}
-                  className={`flex items-center justify-center rounded-xl border px-3 py-2 text-xs font-medium transition-all cursor-pointer ${
-                    editCycle === bc.value
-                      ? "border-foreground bg-foreground text-background font-medium"
-                      : "border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] text-foreground hover:border-foreground/30"
-                  }`}
-                >
-                  {bc.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-medium flex items-center gap-1">
-              <Link2 className="size-3.5 text-primary" />
-              Direct Cancellation Link
+              </select>
             </label>
-            <Input
-              placeholder="e.g. https://www.netflix.com/youraccount"
-              value={editCancelUrl}
-              onChange={(e) => setEditCancelUrl(e.target.value)}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-medium">Account / Email</label>
-              <Input
-                placeholder="e.g. user@gmail.com"
-                value={editAccount}
-                onChange={(e) => setEditAccount(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium">Provider Website</label>
-              <Input
-                placeholder="e.g. netflix.com"
-                value={editWebsite}
-                onChange={(e) => setEditWebsite(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-medium">End Date (Optional)</label>
-            <Input
-              type="date"
-              value={editEndDate}
-              onChange={(e) => setEditEndDate(e.target.value)}
-            />
-          </div>
-
-          <Button className="w-full cursor-pointer h-10 font-medium" onClick={saveEdit}>
-            Save Changes
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {/* Details Block */}
-          <div className="surface space-y-3 p-4">
-            <h3 className="label">
-              Subscription Information
-            </h3>
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">
-                  Original Price
-                </span>
-                <span className="text-xs font-medium">
-                  {getSymbol(sub.currency)}{sub.price} ({sub.currency})
-                </span>
-              </div>
-
-              <Separator />
-
-              {/* Linked Card */}
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">
-                  Payment Method
-                </span>
-                {linkedCard ? (
-                  <span className="text-xs font-medium flex items-center gap-1.5">
-                    <CreditCard className="size-3.5 text-primary" />
-                    {linkedCard.name} {linkedCard.last4 ? `(•••• ${linkedCard.last4})` : ""}
-                  </span>
-                ) : (
-                  <span className="text-xs text-muted-foreground">
-                    None linked
-                  </span>
-                )}
-              </div>
-
-              <Separator />
-
-              {/* Linked Financial Account */}
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">
-                  Financial Account
-                </span>
-                {linkedAccount ? (
-                  <span className="text-xs font-medium flex items-center gap-1.5">
-                    <Wallet className="size-3.5 text-primary" />
-                    {linkedAccount.name} ({linkedAccount.type})
-                  </span>
-                ) : (
-                  <span className="text-xs text-muted-foreground">
-                    None linked (uses default)
-                  </span>
-                )}
-              </div>
-
-              <Separator />
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">
-                  Next Billing
-                </span>
-                <span className="text-xs font-medium">
-                  {format(new Date(sub.nextBilling), "MMMM d, yyyy")}
-                </span>
-              </div>
-
-              <Separator />
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">
-                  Account / Email
-                </span>
-                <span className="text-xs font-medium">
-                  {sub.account || "Not specified"}
-                </span>
-              </div>
-
-              <Separator />
-
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">
-                  Direct Cancel Page
-                </span>
-                <div className="flex items-center gap-2">
-                  {sub.cancelUrl ? (
-                    <button
-                      onClick={() => openUrl(sub.cancelUrl!)}
-                      className="text-foreground hover:underline flex items-center gap-1 cursor-pointer text-xs font-medium truncate max-w-[180px]"
-                    >
-                      <ExternalLink className="size-3 shrink-0" />
-                      <span className="truncate">Cancellation Page</span>
-                    </button>
-                  ) : (
-                    <span className="text-xs font-medium text-muted-foreground">
-                      Standard URL search
-                    </span>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={handleOpenCancelUrlModal}
-                    className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-                  >
-                    <Pencil className="size-3 mr-1" />
-                    {sub.cancelUrl ? "Change" : "Set URL"}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* SplitKeep Household Splitting Section */}
-          {sub.isShared && sub.splitMembers && sub.splitMembers.length > 0 && (
-            <div className="surface-inset space-y-3 p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Users className="size-4 text-primary" />
-                  <h3 className="label text-foreground">
-                    SplitKeep: Household Split Tracker
-                  </h3>
-                </div>
-                <span className="text-xs text-muted-foreground">
-                  Total: {getSymbol(sub.currency)}{sub.totalPlanPrice || sub.price * (sub.totalMembers || 1)}
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                {sub.splitMembers.map((member: { name: string; shareAmount: number; isPaid?: boolean }, idx: number) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between surface-inset p-2.5 text-xs shadow-none"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        onClick={() => handleToggleMemberPaid(idx)}
-                        className={cn(
-                          "size-5 rounded flex items-center justify-center border transition-all cursor-pointer",
-                          member.isPaid
-                            ? "bg-foreground text-background border-foreground"
-                            : "border-border hover:border-foreground/50"
-                        )}
-                        title={member.isPaid ? "Mark as unpaid" : "Mark as paid"}
-                      >
-                        {member.isPaid && <Check className="size-3.5" />}
-                      </button>
-                      <div>
-                        <span className={cn("font-medium", member.isPaid && "line-through text-muted-foreground")}>
-                          {member.name}
-                        </span>
-                        <p className="text-[10px] text-muted-foreground">
-                          {getSymbol(sub.currency)}{member.shareAmount} · {member.isPaid ? "Paid this month" : "Pending transfer"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleCopyPaymentReminder(member)}
-                      className="h-7 text-[11px] gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
-                    >
-                      <MessageSquare className="size-3" />
-                      Copy Reminder
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Price Hike History */}
-          {priceHistory.length > 0 && (
-            <div className="surface space-y-3 p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="size-4 text-primary" />
-                  <h3 className="label">
-                    Price History & Inflation Log
-                  </h3>
-                </div>
-                {hasPriceHike && (
-                  <span className="text-xs font-medium text-foreground">
-                    +{priceHikeDiff}% overall increase
-                  </span>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                {priceHistory.map((ph: { price: number; currency: string; changedAt: string }, idx: number) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between text-xs py-1 border-b border-border/40 last:border-b-0"
-                  >
-                    <span className="text-muted-foreground">
-                      {format(new Date(ph.changedAt), "MMM d, yyyy")}
-                    </span>
-                    <span className="font-medium text-foreground">
-                      {getSymbol(ph.currency)}{ph.price} ({ph.currency})
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Invoice / Receipt Attachment */}
-          <div className="surface space-y-3 p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Paperclip className="size-4 text-primary" />
-                <h3 className="label">
-                  Invoice & Warranty Receipt
-                </h3>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => receiptInputRef.current?.click()}
-                disabled={uploadingReceipt}
-                className="h-7 text-xs gap-1 cursor-pointer"
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Category</span>
+              <select
+                value={editCategory}
+                onChange={(e) => setEditCategory(e.target.value)}
+                className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--surface)] px-3 text-[13px] text-[var(--fg)]"
               >
-                <Upload className="size-3" />
-                {uploadingReceipt ? "Uploading..." : sub.receiptStorageId ? "Replace File" : "Attach File"}
-              </Button>
-            </div>
-
-            {sub.receiptUrl ? (
-              <div className="flex items-center justify-between rounded-xl bg-muted/40 p-3 border border-border text-xs">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <FileText className="size-5 text-primary shrink-0" />
-                  <div className="min-w-0">
-                    <p className="font-medium text-foreground truncate">
-                      {sub.receiptFileName || "Attached Invoice"}
-                    </p>
-                    <button
-                      onClick={() => openUrl(sub.receiptUrl!)}
-                      className="text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground flex items-center gap-1 cursor-pointer text-left"
-                    >
-                      <ExternalLink className="size-3" /> View / Download Document
-                    </button>
-                  </div>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={handleRemoveReceipt}
-                  className="size-7 text-muted-foreground hover:text-destructive cursor-pointer"
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                No invoice attached yet. Upload a PDF or image receipt to keep tax and warranty records safe.
-              </p>
-            )}
-          </div>
-
-          {/* Payment History Log */}
-          <div className="surface space-y-3 p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <History className="size-4 text-primary" />
-                <h3 className="label">
-                  Payment History & Billing Logs
-                </h3>
-              </div>
-              <span className="text-xs text-muted-foreground font-medium">
-                {subPayments?.length || 0} {subPayments?.length === 1 ? "record" : "records"}
-              </span>
-            </div>
-
-            {subPayments && subPayments.length > 0 ? (
-              <div className="space-y-2">
-                {subPayments.map((p) => {
-                  const paymentDate = new Date(p.date)
-                  return (
-                    <div
-                      key={p._id}
-                      className="flex items-center justify-between rounded-xl bg-muted/40 p-2.5 border border-border text-xs shadow-none"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className="surface-inset flex size-7 shrink-0 items-center justify-center rounded-full font-medium text-foreground text-[11px]"
-                        >
-                          {p.name.charAt(0)}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-medium text-foreground truncate">
-                            {format(paymentDate, "MMM d, yyyy")}
-                          </p>
-                          <p className="text-[11px] text-muted-foreground">
-                            {getSymbol(p.currency)}{p.amount} ({p.currency})
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-positive text-xs">
-                          {convertAndFormat(p.amount, p.currency, primaryCurrency, rates)}
-                        </span>
-                        <div className="flex items-center gap-0.5">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => handleOpenEditPayment(p)}
-                            title="Edit payment"
-                            className="size-7 text-muted-foreground hover:text-foreground cursor-pointer"
-                          >
-                            <Pencil className="size-3" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => setDeletingPayment(p)}
-                            title="Delete payment"
-                            className="size-7 text-muted-foreground hover:text-destructive cursor-pointer"
-                          >
-                            <Trash2 className="size-3" />
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                No payments logged yet. Use &ldquo;Record Payment&rdquo; below to log each billing transaction.
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Action Buttons */}
-      <div className="flex gap-3">
-        <Button
-          variant="outline"
-          className="flex-1 cursor-pointer"
-          onClick={handleSuspend}
-        >
-          {sub.isActive ? (
-            <>
-              <Pause className="size-4" /> Suspend
-            </>
-          ) : (
-            <>
-              <Play className="size-4" /> Resume
-            </>
-          )}
-        </Button>
-        <Button variant="outline" className="flex-1 cursor-pointer" onClick={handleClone}>
-          <Copy className="size-4" /> Clone
-        </Button>
-      </div>
-
-      <div>
-        <Button
-          variant="outline"
-          className="w-full cursor-pointer"
-          onClick={() => setRecordPaymentOpen(true)}
-        >
-          <DollarSign className="size-4" /> Record Payment
-        </Button>
-      </div>
-
-      <div>
-        {deleteConfirm ? (
-          <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
-            <p className="text-center text-xs text-muted-foreground">
-              Are you sure you want to delete this subscription? This cannot be undone.
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="flex-1 cursor-pointer"
-                onClick={() => setDeleteConfirm(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                className="flex-1 cursor-pointer"
-                onClick={handleDelete}
-              >
-                <Trash2 className="size-4" /> Confirm Delete
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <Button
-            variant="destructive"
-            className="w-full cursor-pointer"
-            onClick={() => setDeleteConfirm(true)}
-          >
-            <Trash2 className="size-4" /> Delete Subscription
-          </Button>
-        )}
-      </div>
-
-      <Dialog open={cancelUrlModalOpen} onOpenChange={setCancelUrlModalOpen}>
-        <DialogContent className="max-w-sm rounded-xl p-5" onClose={() => setCancelUrlModalOpen(false)}>
-          <DialogHeader className="pr-6 space-y-1 text-left mb-0">
-            <DialogTitle className="text-base font-medium">Change Cancellation Page</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Provide the direct account cancellation or subscription management URL for {sub.name}.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
-                <Link2 className="size-3.5 text-primary" />
-                Cancellation URL
-              </label>
-              <Input
-                placeholder="https://service.com/account/cancel"
-                value={tempCancelUrl}
-                onChange={(e) => setTempCancelUrl(e.target.value)}
-                className="text-xs"
-                autoFocus
-              />
-            </div>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Leave empty to use the standard search guide for {sub.name}.
-            </p>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCancelUrlModalOpen(false)}
-              className="cursor-pointer"
-            >
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleSaveCancelUrlModal}
-              disabled={savingCancelUrl}
-              className="cursor-pointer"
-            >
-              {savingCancelUrl ? "Saving..." : "Save URL"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Payment Dialog */}
-      <Dialog open={!!editingPayment} onOpenChange={(open) => !open && setEditingPayment(null)}>
-        <DialogContent className="max-w-sm rounded-xl p-5" onClose={() => setEditingPayment(null)}>
-          <DialogHeader className="space-y-1 text-left mb-0">
-            <DialogTitle className="text-base font-medium">Edit Payment Record</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Update the payment details for {editingPayment?.name}.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-medium">Amount</label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={editPaymentAmount}
-                  onChange={(e) => setEditPaymentAmount(e.target.value)}
-                  className="text-xs"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium">Currency</label>
-                <select
-                  value={editPaymentCurrency}
-                  onChange={(e) => setEditPaymentCurrency(e.target.value)}
-                  className="flex h-10 w-full rounded-xl border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] px-2.5 text-xs"
-                >
-                  {currencies.map((c) => (
+                {categories
+                  .filter((c) => c.value !== "all")
+                  .map((c) => (
                     <option key={c.value} value={c.value}>
                       {c.label}
                     </option>
                   ))}
-                </select>
-              </div>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium">Payment Date</label>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Account</span>
+              <select
+                value={editAccountId}
+                onChange={(e) => setEditAccountId(e.target.value)}
+                className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--surface)] px-3 text-[13px] text-[var(--fg)]"
+              >
+                <option value="">Default</option>
+                {accounts
+                  ?.filter((a) => !a.isArchived)
+                  .map((acc) => (
+                    <option key={acc._id} value={acc._id}>
+                      {acc.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Card</span>
+              <select
+                value={editPaymentMethodId}
+                onChange={(e) => setEditPaymentMethodId(e.target.value)}
+                className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--surface)] px-3 text-[13px] text-[var(--fg)]"
+              >
+                <option value="">None</option>
+                {paymentMethods?.map((pm) => (
+                  <option key={pm._id} value={pm._id}>
+                    {pm.name}
+                    {pm.last4 ? ` ${pm.last4}` : ""}
+                    {isCardExpired(pm.expiryMonth, pm.expiryYear) ? " expired" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Cancel URL</span>
               <Input
-                type="date"
-                value={editPaymentDate}
-                onChange={(e) => setEditPaymentDate(e.target.value)}
-                className="text-xs"
+                value={editCancelUrl}
+                onChange={(e) => setEditCancelUrl(e.target.value)}
+                placeholder="https://service.com/cancel"
+                className="bg-[var(--surface)]"
               />
-            </div>
+            </label>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setEditingPayment(null)}
-              className="cursor-pointer"
-            >
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Button variant="signal" size="sm" onClick={saveEdit}>
+              Save changes
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setIconOpen(true)}>
+              Change icon
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
               Cancel
             </Button>
-            <Button
-              size="sm"
-              onClick={handleSaveEditPayment}
-              disabled={isUpdatingPayment}
-              className="cursor-pointer"
+          </div>
+        </section>
+      )}
+
+      <section className="flex flex-col">
+        <div className="zen-row-compact">
+          <span className="text-[var(--fg-muted)]">Account</span>
+          <span className="mono text-[var(--fg)]">
+            {linkedAccount ? linkedAccount.name : sub.account || "None"}
+          </span>
+        </div>
+        <div className="zen-row-compact">
+          <span className="text-[var(--fg-muted)]">Card</span>
+          <span className="mono text-[var(--fg)]">
+            {linkedCard ? `${linkedCard.name}${linkedCard.last4 ? ` ${linkedCard.last4}` : ""}` : "None"}
+          </span>
+        </div>
+        <div className="zen-row-compact">
+          <span className="text-[var(--fg-muted)]">Category</span>
+          <span className="capitalize text-[var(--fg)]">{sub.category}</span>
+        </div>
+        <div className="zen-row-compact">
+          <span className="text-[var(--fg-muted)]">Cancel URL</span>
+          <button
+            type="button"
+            onClick={handleOpenCancelUrlModal}
+            className="mono cursor-pointer truncate max-w-[320px] text-[12px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+          >
+            {sub.cancelUrl || "Set link"}
+          </button>
+        </div>
+      </section>
+
+      {sub.isShared && sub.splitMembers && sub.splitMembers.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="label">Shared with</h2>
+          <div className="flex flex-col">
+            {sub.splitMembers.map(
+              (
+                member: { name: string; shareAmount: number; isPaid?: boolean },
+                idx: number
+              ) => (
+                <div key={idx} className="zen-row-compact">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleMemberPaid(idx)}
+                    className="flex cursor-pointer items-center gap-3 text-left"
+                  >
+                    <span
+                      role="checkbox"
+                      aria-checked={!!member.isPaid}
+                      className={cn(
+                        "flex size-[18px] shrink-0 items-center justify-center rounded-[4px] transition-colors",
+                        member.isPaid
+                          ? "bg-[var(--signal)] text-[var(--signal-fg)]"
+                          : "bg-[var(--surface)] text-transparent"
+                      )}
+                    >
+                      <Check className="size-3" strokeWidth={2} />
+                    </span>
+                    <span className={cn("text-[13px]", member.isPaid ? "text-[var(--fg-subtle)]" : "text-[var(--fg)]")}>
+                      {member.name}
+                    </span>
+                  </button>
+
+                  <div className="flex items-center gap-4">
+                    <span className={cn("mono text-[12px]", member.isPaid ? "text-[var(--fg-subtle)]" : "text-[var(--fg)]")}>
+                      {getSymbol(sub.currency)}{member.shareAmount} {member.isPaid ? "Paid" : "Open"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyPaymentReminder(member)}
+                      className="cursor-pointer text-[12px] text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              )
+            )}
+          </div>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="label">History</h2>
+        {subPayments && subPayments.length > 0 ? (
+          <div className="flex flex-col">
+            {subPayments.map((p) => (
+              <button
+                key={p._id}
+                type="button"
+                onClick={() => handleOpenEditPayment(p)}
+                className="zen-row-compact zen-row-hover cursor-pointer"
+              >
+                <span className="mono text-[12px] text-[var(--fg-muted)]">
+                  {format(new Date(p.date), "yyyy-MM-dd")}
+                </span>
+                <span className="mono text-[13px] text-[var(--fg)]">
+                  {convertAndFormat(p.amount, p.currency, primaryCurrency, rates)}
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="py-2 text-[13px] text-[var(--fg-subtle)]">
+            No payments recorded
+          </p>
+        )}
+      </section>
+
+      {showMore && (
+        <section className="flex flex-col gap-4 border-t border-[var(--border-subtle)] pt-6">
+          <div className="flex flex-wrap items-center gap-5">
+            <button
+              type="button"
+              onClick={handleClone}
+              className="cursor-pointer text-[12px] text-[var(--fg-muted)] hover:text-[var(--fg)]"
             >
-              {isUpdatingPayment ? "Saving..." : "Save Changes"}
-            </Button>
+              Duplicate bill
+            </button>
+            <button
+              type="button"
+              onClick={() => receiptInputRef.current?.click()}
+              disabled={uploadingReceipt}
+              className="cursor-pointer text-[12px] text-[var(--fg-muted)] hover:text-[var(--fg)]"
+            >
+              {uploadingReceipt ? "Uploading" : sub.receiptStorageId ? "Replace receipt" : "Upload receipt"}
+            </button>
+            {sub.receiptUrl && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => openUrl(sub.receiptUrl!)}
+                  className="cursor-pointer text-[12px] text-[var(--fg)] hover:opacity-80"
+                >
+                  Open {sub.receiptFileName || "receipt"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRemoveReceipt}
+                  className="cursor-pointer text-[12px] text-[var(--err)] hover:opacity-80"
+                >
+                  Remove receipt
+                </button>
+              </>
+            )}
+          </div>
+
+          {priceHistory.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h3 className="label">Price history</h3>
+              {priceHistory.map((ph: { price: number; currency: string; changedAt: string }, idx: number) => (
+                <div key={idx} className="zen-row-compact">
+                  <span className="mono text-[12px] text-[var(--fg-muted)]">
+                    {format(new Date(ph.changedAt), "yyyy-MM-dd")}
+                  </span>
+                  <span className="mono text-[12px] text-[var(--fg)]">
+                    {formatCurrencyAmount(ph.price, ph.currency)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+        {deleteConfirm ? (
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={handleDelete}
+              className="cursor-pointer text-[12px] font-medium text-[var(--err)] hover:opacity-80"
+            >
+              Confirm delete
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteConfirm(false)}
+              className="cursor-pointer text-[12px] text-[var(--fg-muted)] hover:text-[var(--fg)]"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setDeleteConfirm(true)}
+            className="cursor-pointer text-[12px] text-[var(--err)] hover:opacity-80"
+          >
+            Delete bill
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setShowMore((prev) => !prev)}
+          className="cursor-pointer text-[12px] text-[var(--fg-subtle)] hover:text-[var(--fg-muted)]"
+        >
+          {showMore ? "Hide more" : "More"}
+        </button>
+      </div>
+
+      <Dialog open={cancelUrlModalOpen} onOpenChange={setCancelUrlModalOpen}>
+        <DialogContent className="max-w-sm" onClose={() => setCancelUrlModalOpen(false)}>
+          <DialogHeader>
+            <DialogTitle>Cancel URL</DialogTitle>
+            <DialogDescription>
+              Direct billing or cancel page for {sub.name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            <Input
+              placeholder="https://service.com/account/cancel"
+              value={tempCancelUrl}
+              onChange={(e) => setTempCancelUrl(e.target.value)}
+              autoFocus
+            />
+            <div className="flex justify-end gap-2 pt-1">
+              <Button variant="ghost" size="sm" onClick={() => setCancelUrlModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button size="sm" onClick={handleSaveCancelUrlModal} disabled={savingCancelUrl}>
+                {savingCancelUrl ? "Saving" : "Save"}
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Payment Dialog */}
-      <Dialog open={!!deletingPayment} onOpenChange={(open) => !open && setDeletingPayment(null)}>
-        <DialogContent className="max-w-sm rounded-xl p-5" onClose={() => setDeletingPayment(null)}>
-          <DialogHeader className="space-y-1 text-left mb-0">
-            <DialogTitle className="text-base font-medium">Delete Payment Record</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Are you sure you want to delete this payment record of {deletingPayment?.amount} {deletingPayment?.currency} on {deletingPayment?.date}? This action cannot be undone.
-            </DialogDescription>
+      <Dialog open={!!editingPayment} onOpenChange={(open) => !open && setEditingPayment(null)}>
+        <DialogContent className="max-w-sm" onClose={() => setEditingPayment(null)}>
+          <DialogHeader>
+            <DialogTitle>Edit payment</DialogTitle>
+            <DialogDescription>{editingPayment?.name}</DialogDescription>
           </DialogHeader>
-          <div className="flex justify-end gap-2 pt-4">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setDeletingPayment(null)}
-              className="cursor-pointer"
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleConfirmDeletePayment}
-              disabled={isDeletingPayment}
-              className="cursor-pointer"
-            >
-              {isDeletingPayment ? "Deleting..." : "Delete Payment"}
-            </Button>
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12px] text-[var(--fg-muted)]">Amount</span>
+                <Input
+                  type="text"
+                  inputMode="decimal"
+                  value={editPaymentAmount}
+                  onChange={(e) => setEditPaymentAmount(e.target.value)}
+                  className="mono"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12px] text-[var(--fg-muted)]">Currency</span>
+                <select
+                  value={editPaymentCurrency}
+                  onChange={(e) => setEditPaymentCurrency(e.target.value)}
+                  className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--bg-well)] px-3 text-[13px] text-[var(--fg)]"
+                >
+                  {currencies.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Date</span>
+              <Input
+                type="date"
+                value={editPaymentDate}
+                onChange={(e) => setEditPaymentDate(e.target.value)}
+                className="mono"
+              />
+            </label>
+            <div className="flex items-center justify-between gap-2 pt-2">
+              <div className="flex items-center gap-2">
+                <Button size="sm" onClick={handleSaveEditPayment} disabled={isUpdatingPayment}>
+                  {isUpdatingPayment ? "Saving" : "Save"}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setEditingPayment(null)}>
+                  Cancel
+                </Button>
+              </div>
+              {confirmDeletePayment ? (
+                <button
+                  type="button"
+                  onClick={handleConfirmDeletePayment}
+                  disabled={isUpdatingPayment}
+                  className="cursor-pointer text-[12px] font-medium text-[var(--err)]"
+                >
+                  Confirm
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeletePayment(true)}
+                  className="cursor-pointer text-[12px] text-[var(--err)]"
+                >
+                  Delete
+                </button>
+              )}
+            </div>
           </div>
         </DialogContent>
       </Dialog>
 
       <IconPicker
         selected={editIcon}
-        onSelect={(icon) => {
-          setEditIcon(icon)
-        }}
+        onSelect={(icon) => setEditIcon(icon)}
         open={iconOpen}
         onClose={() => setIconOpen(false)}
         defaultDomain={editWebsite || editName || sub.website || sub.name}

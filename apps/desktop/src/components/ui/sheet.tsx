@@ -10,16 +10,32 @@ interface SheetProps {
 }
 
 function Sheet({ open, onOpenChange, children, className }: SheetProps) {
+  React.useEffect(() => {
+    if (!open) return
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onOpenChange(false)
+    }
+    window.addEventListener("keydown", handleKey)
+    return () => window.removeEventListener("keydown", handleKey)
+  }, [open, onOpenChange])
+
   if (!open) return null
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-[#0a0a0f]/75 transition-opacity"
         onClick={() => onOpenChange(false)}
       />
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className={cn("w-screen max-w-2xl bg-card border-l border-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-200 h-full", className)}>
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className={cn(
+            "w-screen max-w-lg bg-[var(--card)] border-l border-[var(--border)] shadow-[var(--shadow-overlay)] flex flex-col h-full",
+            className
+          )}
+        >
           {children}
         </div>
       </div>
@@ -34,13 +50,15 @@ function SheetContent({
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & { onClose?: () => void }) {
   return (
-    <div className={cn("relative flex-1 flex flex-col p-6 overflow-y-auto", className)} {...props}>
+    <div className={cn("relative flex-1 flex flex-col p-5 overflow-y-auto", className)} {...props}>
       {onClose && (
         <button
+          type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer z-10"
+          aria-label="Close panel"
+          className="absolute right-4 top-4 flex size-8 items-center justify-center rounded-[6px] text-[var(--fg-muted)] hover:bg-[var(--surface)] hover:text-[var(--fg)] cursor-pointer z-10 transition-colors"
         >
-          <X className="size-5" />
+          <X className="size-4" />
         </button>
       )}
       {children}
@@ -54,7 +72,10 @@ function SheetHeader({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex flex-col space-y-1.5 pb-4 border-b border-border mb-4", className)}
+      className={cn(
+        "flex flex-col space-y-1 pb-3.5 border-b border-[var(--border-subtle)] mb-4",
+        className
+      )}
       {...props}
     />
   )
@@ -66,7 +87,7 @@ function SheetTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h2
-      className={cn("text-xl font-medium tracking-[-0.02em] text-foreground", className)}
+      className={cn("text-[15px] font-medium tracking-[-0.01em] text-[var(--fg)]", className)}
       {...props}
     />
   )
@@ -78,7 +99,7 @@ function SheetDescription({
 }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
     <p
-      className={cn("text-xs text-muted-foreground", className)}
+      className={cn("text-[12px] text-[var(--fg-muted)]", className)}
       {...props}
     />
   )

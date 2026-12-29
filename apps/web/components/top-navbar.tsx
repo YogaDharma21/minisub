@@ -1,83 +1,89 @@
 "use client"
 
-import { useSyncExternalStore } from "react"
 import Link from "next/link"
-import Image from "next/image"
-import { Search, Settings } from "lucide-react"
+import { usePathname } from "next/navigation"
+import { Plus, Search, Settings } from "lucide-react"
 import { UserButton } from "@clerk/nextjs"
-
-function getIsMacSnapshot(): boolean {
-  if (typeof window === "undefined") return false
-  return /Mac|iPod|iPhone|iPad/i.test(navigator.userAgent || "")
-}
-
-function subscribeToPlatform(): () => void {
-  return () => {}
-}
-
-function getServerSnapshot(): boolean {
-  return false
-}
+import { primaryNav } from "@/lib/navigation"
+import { cn } from "@/lib/utils"
 
 interface TopNavbarProps {
   onSearchClick?: () => void
+  onAddClick?: () => void
 }
 
-export function TopNavbar({ onSearchClick }: TopNavbarProps) {
-  const isMac = useSyncExternalStore(
-    subscribeToPlatform,
-    getIsMacSnapshot,
-    getServerSnapshot
-  )
+export function TopNavbar({ onSearchClick, onAddClick }: TopNavbarProps) {
+  const pathname = usePathname()
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <Image
-            src="/app-icon.png"
-            alt="MiniSub"
-            width={32}
-            height={32}
-            className="size-8 rounded-lg object-contain shadow-xs"
-          />
-          <span className="text-base font-bold tracking-tight text-foreground">
-            MiniSub
-          </span>
-        </Link>
-
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <button
-            onClick={onSearchClick}
-            className="hidden h-9 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 text-xs text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground sm:flex md:w-44 lg:w-52"
+    <header className="sticky top-0 z-40 h-[52px] bg-bg">
+      <div className="mx-auto flex h-full w-full max-w-[960px] items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="flex items-center gap-8 min-w-0">
+          <Link
+            href="/"
+            className="shrink-0 whitespace-nowrap text-[14px] font-medium tracking-[-0.01em] text-fg transition-opacity hover:opacity-80"
           >
-            <span className="flex items-center gap-2">
-              <Search className="size-3.5 shrink-0" />
-              <span className="truncate">Search...</span>
-            </span>
-            <kbd className="shrink-0 rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">
-              {isMac ? "⌘K" : "Ctrl+K"}
-            </kbd>
-          </button>
+            MiniSub
+          </Link>
 
+          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-5">
+            {primaryNav.map((item) => {
+              const isActive = item.match.some((href) =>
+                href === "/"
+                  ? pathname === "/"
+                  : pathname === href || pathname.startsWith(`${href}/`)
+              )
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "inline-flex min-h-[36px] items-center whitespace-nowrap border-b text-[13px] transition-colors",
+                    isActive
+                      ? "border-fg font-medium text-fg"
+                      : "border-transparent text-fg-subtle hover:text-fg"
+                  )}
+                >
+                  {item.label}
+                </Link>
+              )
+            })}
+          </nav>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
           <button
+            type="button"
             onClick={onSearchClick}
-            className="flex size-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-muted/50 text-muted-foreground transition-colors hover:text-foreground sm:hidden"
-            title="Search & Commands"
-            aria-label="Search & Commands"
+            title="Search"
+            aria-label="Search"
+            className="inline-flex size-8 items-center justify-center rounded-[6px] text-fg-muted transition-colors hover:bg-surface hover:text-fg"
           >
             <Search className="size-4" />
           </button>
 
-          <UserButton>
-            <UserButton.MenuItems>
-              <UserButton.Link
-                label="Settings"
-                labelIcon={<Settings className="size-4" />}
-                href="/more"
-              />
-            </UserButton.MenuItems>
-          </UserButton>
+          <button
+            type="button"
+            onClick={onAddClick}
+            title="Quick add"
+            aria-label="Quick add"
+            className="hidden md:inline-flex size-8 items-center justify-center rounded-[6px] text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+          >
+            <Plus className="size-4" />
+          </button>
+
+          <div className="ml-0.5 flex items-center">
+            <UserButton>
+              <UserButton.MenuItems>
+                <UserButton.Link
+                  label="Settings"
+                  labelIcon={<Settings className="size-4" />}
+                  href="/more"
+                />
+              </UserButton.MenuItems>
+            </UserButton>
+          </div>
         </div>
       </div>
     </header>

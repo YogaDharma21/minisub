@@ -3,15 +3,7 @@ import { useMutation, useQuery } from "convex/react"
 import { useAuth } from "@clerk/clerk-react"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
-import {
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  Pencil,
-  Trash2,
-  ArrowLeftRight,
-} from "lucide-react"
-import { DynamicIcon } from "@/components/dynamic-icon"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -28,7 +20,6 @@ import {
   financeCategoryMeta,
   financeCategories,
   currentMonthKey,
-  monthLabel,
   shiftMonth,
 } from "@/lib/finance"
 import { cn } from "@/lib/utils"
@@ -49,13 +40,17 @@ type TxnDoc = {
   color?: string
 }
 
-export function TransactionsView() {
+interface TransactionsViewProps {
+  onNavigate?: (view: string) => void
+}
+
+export function TransactionsView({ onNavigate }: TransactionsViewProps) {
   const { isSignedIn } = useAuth()
   const [month, setMonth] = useState(currentMonthKey())
   const [search, setSearch] = useState("")
   const [typeFilter, setTypeFilter] = useState<"all" | TransactionType>("all")
   const [editing, setEditing] = useState<TxnDoc | null>(null)
-  const [deleting, setDeleting] = useState<TxnDoc | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const transactions = useQuery(api.transactions.list, isSignedIn ? { month } : "skip")
   const accounts = useQuery(api.accounts.list, isSignedIn ? {} : "skip")
@@ -103,6 +98,7 @@ export function TransactionsView() {
 
   const openEdit = (t: TxnDoc) => {
     setEditing(t)
+    setConfirmDelete(false)
     setEditAmount(String(t.amount))
     setEditDate(t.date)
     setEditNote(t.note || "")
@@ -113,7 +109,7 @@ export function TransactionsView() {
     if (!editing) return
     const parsed = parseFloat(editAmount)
     if (isNaN(parsed) || parsed <= 0) {
-      toast.error("Please enter a valid amount")
+      toast.error("Enter a valid amount")
       return
     }
     setIsSaving(true)
@@ -125,24 +121,25 @@ export function TransactionsView() {
         note: editNote || undefined,
         category: editCategory || undefined,
       })
-      toast.success("Transaction updated")
+      toast.success("Entry updated")
       setEditing(null)
     } catch {
-      toast.error("Failed to update transaction")
+      toast.error("Failed to update entry")
     } finally {
       setIsSaving(false)
     }
   }
 
   const handleDelete = async () => {
-    if (!deleting) return
+    if (!editing) return
     setIsSaving(true)
     try {
-      await removeMutation({ id: deleting._id as Id<"transactions"> })
-      toast.success("Transaction deleted")
-      setDeleting(null)
+      await removeMutation({ id: editing._id as Id<"transactions"> })
+      toast.success("Entry deleted")
+      setConfirmDelete(false)
+      setEditing(null)
     } catch {
-      toast.error("Failed to delete transaction")
+      toast.error("Failed to delete entry")
     } finally {
       setIsSaving(false)
     }
@@ -158,205 +155,289 @@ export function TransactionsView() {
     return [...map.entries()]
   }, [filtered])
 
+  const filters: Array<{ value: "all" | TransactionType; label: string }> = [
+    { value: "all", label: "All" },
+    { value: "expense", label: "Expenses" },
+    { value: "income", label: "Income" },
+    { value: "transfer", label: "Transfers" },
+  ]
+
   return (
-    <div className="mx-auto max-w-5xl space-y-3 pb-16">
-      <div className="px-1 pb-2">
-        <p className="label">Activity</p>
-        <h1 className="page-title mt-2">Transactions</h1>
-      </div>
-
-      {/* Month + totals */}
-      <section className="surface relative overflow-hidden p-5 sm:p-6">
-        <div className="flex items-center justify-between">
-          <Button variant="outline" size="icon-sm" onClick={() => setMonth(shiftMonth(month, -1))} className="rounded-full" aria-label="Previous month">
-            <ChevronLeft className="size-4" />
-          </Button>
-          <div className="text-center">
-            <p className="label">This month</p>
-            <p className="mt-2 text-lg font-medium tracking-tight text-foreground">{monthLabel(month)}</p>
-          </div>
-          <Button variant="outline" size="icon-sm" onClick={() => setMonth(shiftMonth(month, 1))} className="rounded-full" aria-label="Next month">
-            <ChevronRight className="size-4" />
-          </Button>
-        </div>
-        <div className="mt-6 grid grid-cols-3 gap-3 border-t border-border pt-4">
-          <div className="min-w-0">
-            <p className="label">Net</p>
-            <p className="numeral mt-1.5 truncate text-[15px] text-foreground">
-              {formatCurrencyAmount(totals.net, primaryCurrency)}
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="label">In</p>
-            <p className="numeral mt-1.5 truncate text-[15px] text-positive">
-              +{formatCurrencyAmount(totals.income, primaryCurrency)}
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="label">Out</p>
-            <p className="numeral mt-1.5 truncate text-[15px] text-foreground">
-              -{formatCurrencyAmount(totals.expense, primaryCurrency)}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Search + filter */}
-      <div className="surface flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search notes, categories, dates..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 border-0 bg-transparent pl-8 text-xs shadow-none focus-visible:ring-0" />
-        </div>
-
-        <div className="quiet-scroll flex items-center gap-1 overflow-x-auto">
-        {(
-          [
-            { value: "all", label: "All" },
-            { value: "expense", label: "Expenses" },
-            { value: "income", label: "Income" },
-            { value: "transfer", label: "Transfers" },
-          ] as Array<{ value: "all" | TransactionType; label: string }>
-        ).map((f) => (
-          <button
-            key={f.value}
-            onClick={() => setTypeFilter(f.value)}
-            className={cn(
-              "shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[11px] transition-colors",
-              typeFilter === f.value ? "bg-foreground text-background" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-8 pb-16">
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
+        <div className="flex flex-wrap items-baseline gap-5">
+          <h1 className="page-title">Money</h1>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              className="inline-tab"
+              aria-current="true"
+              onClick={() => onNavigate?.("transactions")}
+            >
+              Ledger
+            </button>
+            {onNavigate && (
+              <button
+                type="button"
+                className="inline-tab"
+                onClick={() => onNavigate("accounts")}
+              >
+                Accounts
+              </button>
             )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMonth(shiftMonth(month, -1))}
+            aria-label="Previous month"
+            className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[var(--fg-muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--fg)]"
           >
-            {f.label}
+            <ChevronLeft className="size-3.5" strokeWidth={1.5} />
           </button>
-        ))}
+          <span className="mono text-[12px] text-[var(--fg-muted)] whitespace-nowrap">
+            {month}
+          </span>
+          <button
+            type="button"
+            onClick={() => setMonth(shiftMonth(month, 1))}
+            aria-label="Next month"
+            className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-[var(--fg-muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--fg)]"
+          >
+            <ChevronRight className="size-3.5" strokeWidth={1.5} />
+          </button>
         </div>
       </div>
 
-      {/* List */}
+      <div className="mono flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-[var(--fg-muted)]">
+        <span>Net {formatCurrencyAmount(totals.net, primaryCurrency)}</span>
+        <span className="text-[var(--ok)]">
+          In {formatCurrencyAmount(totals.income, primaryCurrency)}
+        </span>
+        <span>Out {formatCurrencyAmount(totals.expense, primaryCurrency)}</span>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <Input
+          placeholder="Search ledger"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label="Search ledger"
+        />
+
+        <div className="flex flex-wrap items-center gap-4">
+          {filters.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              onClick={() => setTypeFilter(f.value)}
+              aria-pressed={typeFilter === f.value}
+              className="inline-tab"
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {transactions === undefined ? (
-        <div className="space-y-2">
-          <div className="h-14 rounded-2xl bg-muted animate-pulse" />
-          <div className="h-14 rounded-2xl bg-muted animate-pulse" />
-          <div className="h-14 rounded-2xl bg-muted animate-pulse" />
+        <div className="flex flex-col gap-2">
+          <div className="h-14 animate-pulse rounded-[6px] bg-[var(--surface)]" />
+          <div className="h-14 animate-pulse rounded-[6px] bg-[var(--surface)]" />
+          <div className="h-14 animate-pulse rounded-[6px] bg-[var(--surface)]" />
         </div>
       ) : filtered.length === 0 ? (
-        <div className="surface flex flex-col items-center justify-center py-12 text-center">
-          <ArrowLeftRight className="mb-2 size-5 text-muted-foreground/50" />
-          <p className="text-sm font-medium text-muted-foreground">No transactions found</p>
-          <p className="mt-1 text-xs text-muted-foreground/60">{search ? "Try a different search" : "Add your first transaction"}</p>
-        </div>
+        <p className="py-6 text-[13px] text-[var(--fg-subtle)]">
+          No matching entries
+        </p>
       ) : (
-        <div className="space-y-4">
+        <div className="flex flex-col">
           {grouped.map(([date, items]) => (
-            <div key={date} className="surface overflow-hidden">
-              <div className="border-b border-border px-4 py-2.5 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                {new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
+            <div key={date} className="flex flex-col">
+              <div className="mono border-b border-[var(--border-subtle)] pb-1.5 pt-5 text-[11px] text-[var(--fg-subtle)] first:pt-0">
+                {date}
               </div>
-              <div className="divide-y divide-border/70">
-                {items.map((t) => {
-                  const meta = financeCategoryMeta(t.category)
-                  return (
-                    <div key={t._id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-foreground/[0.025]">
-                      <span className="surface-inset flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground">
-                        <DynamicIcon name={t.icon || meta.icon} className="size-4" />
+              {items.map((t) => {
+                const meta = financeCategoryMeta(t.category)
+                const fromAcc = accountName(t.accountId)
+                const toAcc = accountName(t.toAccountId)
+                const title =
+                  t.type === "transfer"
+                    ? toAcc
+                      ? `Transfer to ${toAcc}`
+                      : "Transfer"
+                    : t.note || meta.label
+                const subtitle =
+                  t.type === "transfer"
+                    ? fromAcc || "Account transfer"
+                    : fromAcc
+                      ? `${meta.label}, ${fromAcc}`
+                      : meta.label
+                return (
+                  <button
+                    key={t._id}
+                    type="button"
+                    onClick={() => openEdit(t)}
+                    className="zen-row zen-row-hover cursor-pointer"
+                  >
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="truncate text-[14px] text-[var(--fg)]">
+                        {title}
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 truncate text-sm font-medium">
-                          <span className="truncate">
-                            {t.type === "transfer"
-                              ? `Transfer${accountName(t.accountId) ? ` · ${accountName(t.accountId)}` : ""}${accountName(t.toAccountId) ? ` → ${accountName(t.toAccountId)}` : ""}`
-                              : t.note || meta.label}
-                          </span>
-                          {t.subscriptionId && (
-                            <span
-                              className="inline-flex shrink-0 items-center rounded-xs bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
-                              title="Linked to subscription"
-                            >
-                              Subscription
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground truncate">
-                          {meta.label}
-                          {t.type !== "transfer" && accountName(t.accountId) ? ` · ${accountName(t.accountId)}` : ""}
-                        </div>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <div className={cn(
-                          "numeral text-[13px]",
-                          t.type === "income" ? "text-positive" : t.type === "transfer" ? "text-muted-foreground" : "text-foreground"
-                        )}>
-                          {t.type === "income" ? "+" : t.type === "expense" ? "-" : ""}
-                          {formatCurrencyAmount(convertCurrency(t.amount, t.currency, primaryCurrency, rates), primaryCurrency)}
-                        </div>
-                        {t.currency !== primaryCurrency && (
-                          <div className="text-[10px] text-muted-foreground">{t.amount} {t.currency}</div>
+                      <span className="truncate text-[12px] text-[var(--fg-subtle)]">
+                        {subtitle}
+                        {t.subscriptionId ? ", Bill" : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span
+                        className={cn(
+                          "mono block whitespace-nowrap text-[13px]",
+                          t.type === "income"
+                            ? "text-[var(--ok)]"
+                            : t.type === "transfer"
+                              ? "text-[var(--fg-muted)]"
+                              : "text-[var(--fg)]"
                         )}
-                      </div>
-                      <div className="flex shrink-0 items-center">
-                        <Button variant="ghost" size="icon-sm" onClick={() => openEdit(t)} className="size-7 cursor-pointer">
-                          <Pencil className="size-3.5" />
-                        </Button>
-                        <Button variant="ghost" size="icon-sm" onClick={() => setDeleting(t)} className="size-7 hover:text-destructive cursor-pointer">
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+                      >
+                        {t.type === "income" ? "+" : t.type === "expense" ? "-" : ""}
+                        {formatCurrencyAmount(
+                          convertCurrency(t.amount, t.currency, primaryCurrency, rates),
+                          primaryCurrency
+                        )}
+                      </span>
+                      {t.currency !== primaryCurrency && (
+                        <span className="mono block text-[11px] text-[var(--fg-subtle)]">
+                          {t.amount} {t.currency}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           ))}
         </div>
       )}
 
-      {/* Edit dialog */}
-      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-w-sm rounded-3xl p-5">
-          <DialogHeader className="space-y-1 text-left">
-            <DialogTitle className="text-base font-medium">Edit Transaction</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">Update amount, date, category, or note.</DialogDescription>
+      <Dialog
+        open={!!editing}
+        onOpenChange={(o) => {
+          if (!o) {
+            setEditing(null)
+            setConfirmDelete(false)
+          }
+        }}
+      >
+        <DialogContent
+          className="max-w-md"
+          onClose={() => {
+            setEditing(null)
+            setConfirmDelete(false)
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Edit entry</DialogTitle>
+            <DialogDescription>
+              Update amount, date, category, or note
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 py-2">
+          <div className="flex flex-col gap-3.5">
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-medium">Amount</label>
-                <Input type="number" step="0.01" value={editAmount} onChange={(e) => setEditAmount(e.target.value)} className="text-xs" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium">Date</label>
-                <Input type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} className="text-xs" />
-              </div>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12px] text-[var(--fg-muted)]">Amount</span>
+                <Input
+                  type="text"
+                  inputMode="decimal"
+                  value={editAmount}
+                  onChange={(e) => setEditAmount(e.target.value)}
+                  className="mono"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12px] text-[var(--fg-muted)]">Date</span>
+                <Input
+                  type="date"
+                  value={editDate}
+                  onChange={(e) => setEditDate(e.target.value)}
+                  className="mono"
+                />
+              </label>
             </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium">Category</label>
-              <select value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className="flex h-10 w-full rounded-xl border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] px-2.5 text-xs">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Category</span>
+              <select
+                value={editCategory}
+                onChange={(e) => setEditCategory(e.target.value)}
+                className="flex h-9 w-full rounded-[6px] border-0 bg-[var(--bg-well)] px-3 text-[13px] text-[var(--fg)]"
+              >
                 {financeCategories.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
                 ))}
               </select>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium">Note</label>
-              <Input value={editNote} onChange={(e) => setEditNote(e.target.value)} className="text-xs" placeholder="Optional note" />
-            </div>
-          </div>
-          <div className="flex gap-2 justify-end">
-            <Button variant="outline" size="sm" onClick={() => setEditing(null)} className="cursor-pointer">Cancel</Button>
-            <Button size="sm" onClick={handleSaveEdit} disabled={isSaving} className="cursor-pointer">{isSaving ? "Saving..." : "Save Changes"}</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-[var(--fg-muted)]">Note</span>
+              <Input
+                value={editNote}
+                onChange={(e) => setEditNote(e.target.value)}
+                placeholder="Optional note"
+              />
+            </label>
 
-      {/* Delete dialog */}
-      <Dialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
-        <DialogContent className="max-w-sm rounded-3xl p-5">
-          <DialogHeader className="space-y-1 text-left">
-            <DialogTitle className="text-base font-medium">Delete Transaction</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">This will permanently remove this transaction.</DialogDescription>
-          </DialogHeader>
-          <div className="flex gap-2 justify-end mt-3">
-            <Button variant="outline" size="sm" onClick={() => setDeleting(null)} className="cursor-pointer">Cancel</Button>
-            <Button variant="destructive" size="sm" onClick={handleDelete} disabled={isSaving} className="cursor-pointer">{isSaving ? "Deleting..." : "Delete"}</Button>
+            <div className="flex items-center justify-between gap-3 pt-2">
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={handleSaveEdit}
+                  disabled={isSaving}
+                >
+                  {isSaving ? "Saving" : "Save"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setEditing(null)
+                    setConfirmDelete(false)
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+
+              {confirmDelete ? (
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleDelete}
+                    disabled={isSaving}
+                    className="cursor-pointer text-[12px] font-medium text-[var(--err)] hover:opacity-80"
+                  >
+                    Confirm delete
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    className="cursor-pointer text-[12px] text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                  >
+                    Keep
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="cursor-pointer text-[12px] text-[var(--err)] hover:opacity-80"
+                >
+                  Delete
+                </button>
+              )}
+            </div>
           </div>
         </DialogContent>
       </Dialog>

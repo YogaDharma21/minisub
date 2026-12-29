@@ -2,11 +2,11 @@ import React, { useState, useMemo } from "react"
 import { View, Text, TouchableOpacity } from "react-native"
 import { useRouter } from "expo-router"
 import { ChevronLeft, ChevronRight } from "lucide-react-native"
-import { DynamicIcon } from "@/components/dynamic-icon"
-import { convertAndFormat, formatCurrencyAmount, convertCurrency } from "@/lib/currency"
+import { Radii } from "@/constants/theme"
+import { Numeral } from "@/components/ui/surface"
+import { convertAndFormat } from "@/lib/currency"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { useThemeColor } from "@/hooks/use-theme-color"
-import { Label, Numeral, Surface } from "@/components/ui/surface"
 
 export type CalendarEventType = "start" | "renewal" | "trial_end" | "end"
 
@@ -59,7 +59,7 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
   const { colors } = useThemeColor()
   const { primaryCurrency, rates } = usePrimaryCurrency()
   const [currentDate, setCurrentDate] = useState(new Date())
-  const [selectedDay, setSelectedDay] = useState<number | null>(new Date().getDate())
+  const [selectedDay, setSelectedDay] = useState<number>(new Date().getDate())
 
   const year = currentDate.getFullYear()
   const month = currentDate.getMonth()
@@ -70,13 +70,10 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
   })
 
   const firstDayOfWeek = new Date(year, month, 1).getDay()
+  const mondayOffset = (firstDayOfWeek + 6) % 7
   const daysInMonth = new Date(year, month + 1, 0).getDate()
 
   const billingDays = useMemo(() => {
-    const viewDate = currentDate
-    const year = viewDate.getFullYear()
-    const month = viewDate.getMonth()
-    const daysInMonth = new Date(year, month + 1, 0).getDate()
     const map: Record<number, CalendarDayEvent[]> = {}
 
     const addEvent = (d: number, event: CalendarDayEvent) => {
@@ -107,7 +104,6 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
       const monthStart = new Date(year, month, 1)
       const monthEnd = new Date(year, month, daysInMonth, 23, 59, 59)
 
-      // 1. Subscription Start Date
       if (subStart.getFullYear() === year && subStart.getMonth() === month) {
         addEvent(subStart.getDate(), {
           subscription: sub,
@@ -115,7 +111,6 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
         })
       }
 
-      // 2. Trial End Date
       if (trialEnd && trialEnd.getFullYear() === year && trialEnd.getMonth() === month) {
         addEvent(trialEnd.getDate(), {
           subscription: sub,
@@ -123,7 +118,6 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
         })
       }
 
-      // 3. Subscription End Date
       if (subEnd && subEnd.getFullYear() === year && subEnd.getMonth() === month) {
         addEvent(subEnd.getDate(), {
           subscription: sub,
@@ -131,7 +125,6 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
         })
       }
 
-      // 4. Recurring Billing / Renewal
       if (subEnd && subEnd < monthStart) return
       if (subStart > monthEnd) return
 
@@ -139,8 +132,7 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
 
       if (cycle === "monthly") {
         if (monthDiff > 0) {
-          const originalDay = subStart.getDate()
-          const targetDay = Math.min(originalDay, daysInMonth)
+          const targetDay = Math.min(subStart.getDate(), daysInMonth)
           const candDate = new Date(year, month, targetDay)
           if (!subEnd || candDate <= subEnd) {
             addEvent(targetDay, { subscription: sub, eventType: "renewal" })
@@ -148,8 +140,7 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
         }
       } else if (cycle === "quarterly") {
         if (monthDiff > 0 && monthDiff % 3 === 0) {
-          const originalDay = subStart.getDate()
-          const targetDay = Math.min(originalDay, daysInMonth)
+          const targetDay = Math.min(subStart.getDate(), daysInMonth)
           const candDate = new Date(year, month, targetDay)
           if (!subEnd || candDate <= subEnd) {
             addEvent(targetDay, { subscription: sub, eventType: "renewal" })
@@ -157,8 +148,7 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
         }
       } else if (cycle === "semi-annual") {
         if (monthDiff > 0 && monthDiff % 6 === 0) {
-          const originalDay = subStart.getDate()
-          const targetDay = Math.min(originalDay, daysInMonth)
+          const targetDay = Math.min(subStart.getDate(), daysInMonth)
           const candDate = new Date(year, month, targetDay)
           if (!subEnd || candDate <= subEnd) {
             addEvent(targetDay, { subscription: sub, eventType: "renewal" })
@@ -166,8 +156,7 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
         }
       } else if (cycle === "yearly") {
         if (monthDiff > 0 && monthDiff % 12 === 0) {
-          const originalDay = subStart.getDate()
-          const targetDay = Math.min(originalDay, daysInMonth)
+          const targetDay = Math.min(subStart.getDate(), daysInMonth)
           const candDate = new Date(year, month, targetDay)
           if (!subEnd || candDate <= subEnd) {
             addEvent(targetDay, { subscription: sub, eventType: "renewal" })
@@ -176,10 +165,8 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
       } else if (cycle === "weekly") {
         let cursor = new Date(subStart.getTime())
         while (cursor <= monthEnd) {
-          if (cursor >= monthStart) {
-            if (!subEnd || cursor <= subEnd) {
-              addEvent(cursor.getDate(), { subscription: sub, eventType: "renewal" })
-            }
+          if (cursor >= monthStart && (!subEnd || cursor <= subEnd)) {
+            addEvent(cursor.getDate(), { subscription: sub, eventType: "renewal" })
           }
           cursor = new Date(cursor.getTime() + 7 * 24 * 60 * 60 * 1000)
         }
@@ -199,25 +186,7 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
     })
 
     return map
-  }, [subscriptions, currentDate])
-
-  // Total Projected Spent in current viewed month
-  const monthTotal = useMemo(() => {
-    let sum = 0
-    Object.values(billingDays).forEach((dayEvents) => {
-      dayEvents.forEach((ev) => {
-        if (ev.eventType === "renewal" || ev.eventType === "start") {
-          sum += convertCurrency(
-            ev.subscription.price,
-            ev.subscription.currency,
-            primaryCurrency,
-            rates
-          )
-        }
-      })
-    })
-    return sum
-  }, [billingDays, primaryCurrency, rates])
+  }, [subscriptions, year, month, daysInMonth])
 
   const prevMonth = () => {
     setCurrentDate(new Date(year, month - 1, 1))
@@ -229,268 +198,175 @@ export function CalendarGrid({ subscriptions }: CalendarGridProps) {
     setSelectedDay(1)
   }
 
-  const isCurrentMonth =
-    new Date().getFullYear() === year && new Date().getMonth() === month
-
-  const selectedEvents = (selectedDay ? billingDays[selectedDay] : []) || []
+  const selectedEvents = billingDays[selectedDay] || []
 
   return (
-    <View style={{ gap: 14 }}>
-      {/* Calendar Header / Month Switcher */}
+    <View style={{ gap: 28 }}>
       <View
         style={{
-          backgroundColor: colors.card,
-          borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: 24,
-          padding: 18,
-          gap: 14,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={{ fontSize: 16, fontWeight: "500", letterSpacing: -0.4, color: colors.text }}>
-            {monthName}
-          </Text>
-
-          <View style={{ flexDirection: "row", gap: 6 }}>
-            <TouchableOpacity
-              onPress={prevMonth}
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: 999,
-                backgroundColor: colors.surfaceInset,
-                borderWidth: 1,
-                borderColor: colors.border,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <ChevronLeft size={15} color={colors.text} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={nextMonth}
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: 999,
-                backgroundColor: colors.surfaceInset,
-                borderWidth: 1,
-                borderColor: colors.border,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <ChevronRight size={15} color={colors.text} />
-            </TouchableOpacity>
-          </View>
+        <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>
+          {monthName}
+        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <TouchableOpacity
+            onPress={prevMonth}
+            accessibilityLabel="Previous month"
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: Radii.control,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <ChevronLeft size={16} color={colors.mutedText} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={nextMonth}
+            accessibilityLabel="Next month"
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: Radii.control,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <ChevronRight size={16} color={colors.mutedText} />
+          </TouchableOpacity>
         </View>
+      </View>
 
-        {/* Days of Week Headers */}
+      <View style={{ gap: 6 }}>
         <View style={{ flexDirection: "row" }}>
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, i) => (
-            <View key={i} style={{ flex: 1, alignItems: "center" }}>
-              <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.1, textTransform: "uppercase", color: colors.mutedText }}>
+          {["M", "T", "W", "T", "F", "S", "S"].map((day, i) => (
+            <View key={i} style={{ width: `${100 / 7}%`, alignItems: "center", paddingBottom: 6 }}>
+              <Text style={{ fontSize: 11, color: colors.subtleText }}>
                 {day}
               </Text>
             </View>
           ))}
         </View>
 
-        {/* Calendar Grid Cells */}
         <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-          {/* Empty cells before month starts */}
-          {Array.from({ length: firstDayOfWeek }).map((_, i) => (
-            <View key={`empty-${i}`} style={{ width: `${100 / 7}%`, height: 42 }} />
+          {Array.from({ length: mondayOffset }).map((_, i) => (
+            <View key={`empty-${i}`} style={{ width: `${100 / 7}%`, height: 48 }} />
           ))}
 
-          {/* Days 1..N */}
           {Array.from({ length: daysInMonth }).map((_, i) => {
             const d = i + 1
-            const events = billingDays[d] || []
-            const isToday = isCurrentMonth && new Date().getDate() === d
+            const hasBill = (billingDays[d] || []).length > 0
             const isSelected = selectedDay === d
 
             return (
-              <TouchableOpacity
+              <View
                 key={`day-${d}`}
-                onPress={() => setSelectedDay(d)}
-                style={{
-                  width: `${100 / 7}%`,
-                  height: 42,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: 12,
-                  backgroundColor: isSelected
-                    ? colors.primary
-                    : isToday
-                    ? colors.surfaceInset
-                    : "transparent",
-                  borderWidth: isToday && !isSelected ? 1 : 0,
-                  borderColor: colors.border,
-                }}
+                style={{ width: `${100 / 7}%`, padding: 2 }}
               >
-                <Text
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => setSelectedDay(d)}
                   style={{
-                    fontSize: 12,
-                    fontWeight: isSelected || isToday ? "600" : "400",
-                    color: isSelected
-                      ? colors.primaryForeground
-                      : isToday
-                      ? colors.text
-                      : colors.text,
+                    minHeight: 44,
+                    borderRadius: Radii.control,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: isSelected
+                      ? colors.pigment
+                      : hasBill
+                      ? "rgba(80, 99, 132, 0.24)"
+                      : "transparent",
                   }}
                 >
-                  {d}
-                </Text>
-
-                {/* Event dots */}
-                {events.length > 0 && (
-                  <View style={{ flexDirection: "row", gap: 2, marginTop: 2 }}>
-                    {events.slice(0, 3).map((ev, idx) => (
-                      <View
-                        key={idx}
-                        style={{
-                          width: 4,
-                          height: 4,
-                          borderRadius: 2,
-                          backgroundColor:
-                            isSelected
-                              ? colors.primaryForeground
-                              : ev.eventType === "trial_end" || ev.eventType === "end"
-                              ? colors.amber
-                              : colors.blue,
-                        }}
-                      />
-                    ))}
-                  </View>
-                )}
-              </TouchableOpacity>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: isSelected || hasBill ? "500" : "400",
+                      color: isSelected
+                        ? colors.pigmentForeground
+                        : hasBill
+                        ? colors.text
+                        : colors.mutedText,
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {d}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             )
           })}
         </View>
-
-        {/* Calendar Legend */}
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 16,
-            paddingTop: 10,
-            borderTopWidth: 1,
-            borderTopColor: colors.borderLight,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <View
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor: colors.blue,
-              }}
-            />
-            <Text style={{ fontSize: 11, color: colors.mutedText }}>
-              Start
-            </Text>
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <View
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor: colors.amber,
-              }}
-            />
-            <Text style={{ fontSize: 11, color: colors.mutedText }}>
-              End
-            </Text>
-          </View>
-        </View>
       </View>
 
-      {/* Month Summary Banner */}
-      <Surface style={{ padding: 18, gap: 4 }}>
-        <Label>Total projected spend</Label>
-        <Numeral style={{ fontSize: 26 }}>
-          {formatCurrencyAmount(monthTotal, primaryCurrency)}
-        </Numeral>
-      </Surface>
+      <View style={{ gap: 6 }}>
+        <Text
+          style={{
+            fontSize: 12,
+            fontWeight: "500",
+            color: colors.mutedText,
+            fontVariant: ["tabular-nums"],
+            paddingBottom: 6,
+          }}
+        >
+          Day {selectedDay}
+        </Text>
 
-      {/* Selected Day Events List */}
-      {selectedDay && (
-        <Surface style={{ padding: 18, gap: 12 }}>
-          <Text style={{ fontSize: 15, fontWeight: "500", letterSpacing: -0.2, color: colors.text }}>
-            {currentDate.toLocaleDateString("en-US", { month: "short" })} {selectedDay}, {year}
+        {selectedEvents.length === 0 ? (
+          <Text style={{ fontSize: 13, color: colors.mutedText, paddingVertical: 12 }}>
+            Nothing due on day {selectedDay}
           </Text>
-
-          {selectedEvents.length === 0 ? (
-            <Text style={{ fontSize: 12, color: colors.mutedText, paddingVertical: 8 }}>
-              No subscription events on this day
-            </Text>
-          ) : (
-            <View style={{ gap: 8 }}>
-              {selectedEvents.map((ev, idx) => {
-                const sub = ev.subscription
-                const isTrialEnd = ev.eventType === "trial_end"
-                const isStart = ev.eventType === "start"
-
-                return (
-                  <TouchableOpacity
-                    key={idx}
-                    activeOpacity={0.7}
-                    onPress={() => router.push(`/subscriptions/${sub._id}` as never)}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      backgroundColor: colors.surfaceInset,
-                      borderRadius: 14,
-                      padding: 10,
-                      gap: 10,
-                    }}
+        ) : (
+          selectedEvents.map((ev, idx) => {
+            const sub = ev.subscription
+            const eventLabel =
+              ev.eventType === "trial_end"
+                ? "Trial ends"
+                : ev.eventType === "start"
+                ? "Start date"
+                : ev.eventType === "end"
+                ? "Ends"
+                : sub.category
+            return (
+              <TouchableOpacity
+                key={`${sub._id}-${ev.eventType}-${idx}`}
+                activeOpacity={0.75}
+                onPress={() => router.push(`/subscriptions/${sub._id}` as never)}
+                style={{
+                  minHeight: 54,
+                  paddingVertical: 12,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 16,
+                  borderBottomWidth: 1,
+                  borderBottomColor: colors.borderLight,
+                }}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{ fontSize: 14, color: colors.text }}
                   >
-                    <View
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: 12,
-                        backgroundColor: colors.card,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <DynamicIcon name={sub.icon} size={15} color={colors.text} />
-                    </View>
-
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>
-                        {sub.name}
-                      </Text>
-                      <Text style={{ fontSize: 11, color: colors.mutedText }}>
-                        {isTrialEnd ? (
-                          <Text style={{ color: colors.amber, fontWeight: "500" }}>Trial ending</Text>
-                        ) : isStart ? (
-                          <Text style={{ color: colors.blue, fontWeight: "500" }}>Start date</Text>
-                        ) : (
-                          "Renewal payment"
-                        )}
-                      </Text>
-                    </View>
-
-                    <Numeral style={{ fontSize: 12 }}>
-                      {convertAndFormat(sub.price, sub.currency, primaryCurrency, rates)}
-                    </Numeral>
-                  </TouchableOpacity>
-                )
-              })}
-            </View>
-          )}
-        </Surface>
-      )}
+                    {sub.name}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: colors.subtleText, textTransform: "capitalize" }}>
+                    {eventLabel}
+                  </Text>
+                </View>
+                <Numeral style={{ fontSize: 13 }}>
+                  {convertAndFormat(sub.price, sub.currency, primaryCurrency, rates)}
+                </Numeral>
+              </TouchableOpacity>
+            )
+          })
+        )}
+      </View>
     </View>
   )
 }

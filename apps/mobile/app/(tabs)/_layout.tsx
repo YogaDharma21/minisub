@@ -1,11 +1,12 @@
 import { Tabs, useRouter, useSegments } from "expo-router"
-import { View, Text, TouchableOpacity, Image } from "react-native"
+import { View, Text, TouchableOpacity } from "react-native"
 import { useState } from "react"
 import { Image as ExpoImage } from "expo-image"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useUser } from "@clerk/expo"
 import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert } from "@/hooks/use-alert"
+import { Radii } from "@/constants/theme"
 import { QuickAddSheet, QuickAddKind } from "@/components/quick-add-sheet"
 import { SectionHeader } from "@/components/section-header"
 import { ClerkUserMenu } from "@/components/clerk-user-menu"
@@ -37,7 +38,7 @@ const PRIMARY_TABS: {
     match: ["transactions", "accounts"],
   },
   {
-    label: "Subscriptions",
+    label: "Bills",
     icon: Repeat,
     href: "/(tabs)/subscriptions",
     match: ["subscriptions", "calendar"],
@@ -54,21 +55,21 @@ const SECTION_TABS = {
   money: {
     title: "Money",
     tabs: [
-      { name: "transactions", label: "Transactions" },
+      { name: "transactions", label: "Ledger" },
       { name: "accounts", label: "Accounts" },
     ],
   },
-  subscriptions: {
-    title: "Subscriptions",
+  bills: {
+    title: "Bills",
     tabs: [
-      { name: "subscriptions", label: "Tracker" },
+      { name: "subscriptions", label: "List" },
       { name: "calendar", label: "Calendar" },
     ],
   },
   insights: {
     title: "Insights",
     tabs: [
-      { name: "stats", label: "Analytics" },
+      { name: "stats", label: "Trends" },
       { name: "budgets", label: "Budgets" },
     ],
   },
@@ -77,17 +78,33 @@ const SECTION_TABS = {
 const TAB_TO_SECTION: Record<string, keyof typeof SECTION_TABS> = {
   transactions: "money",
   accounts: "money",
-  subscriptions: "subscriptions",
-  calendar: "subscriptions",
+  subscriptions: "bills",
+  calendar: "bills",
   stats: "insights",
   budgets: "insights",
+}
+
+function getInitials(value: string) {
+  const parts = value.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return "U"
+  return parts
+    .slice(0, 2)
+    .map((p) => p[0] || "")
+    .join("")
+    .toUpperCase()
 }
 
 export default function TabLayout() {
   const router = useRouter()
   const segments = useSegments()
   const { colors } = useThemeColor()
-  const { showSearchModal, showAddTransaction, showAddSubscription, showAddAccount, showAddBudget } = useAlert()
+  const {
+    showSearchModal,
+    showAddTransaction,
+    showAddSubscription,
+    showAddAccount,
+    showAddBudget,
+  } = useAlert()
   const { user } = useUser()
   const insets = useSafeAreaInsets()
   const [quickAddOpen, setQuickAddOpen] = useState(false)
@@ -108,7 +125,7 @@ export default function TabLayout() {
 
   const avatarLabel =
     user?.fullName || user?.primaryEmailAddress?.emailAddress || "Profile"
-  const avatarInitial = (avatarLabel || "U").charAt(0).toUpperCase()
+  const avatarInitials = getInitials(avatarLabel)
 
   const activeTab =
     (segments as string[]).length >= 2 ? String((segments as string[])[1]) : "index"
@@ -124,99 +141,137 @@ export default function TabLayout() {
     return (
       <TouchableOpacity
         key={item.label}
-        activeOpacity={0.7}
+        activeOpacity={0.75}
         accessibilityLabel={item.label}
         accessibilityState={{ selected: isActive }}
         onPress={() => router.push(item.href as never)}
         style={{
-          width: 40,
-          height: 40,
-          borderRadius: 999,
+          flex: 1,
+          minHeight: 48,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: isActive ? colors.surfaceInset : "transparent",
+          gap: 3,
         }}
       >
         <Icon
-          size={19}
-          color={isActive ? colors.text : colors.tabIconDefault}
+          size={17}
+          color={isActive ? colors.text : colors.subtleText}
+          strokeWidth={isActive ? 2 : 1.6}
         />
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 11,
+            fontWeight: isActive ? "500" : "400",
+            color: isActive ? colors.text : colors.subtleText,
+          }}
+        >
+          {item.label}
+        </Text>
       </TouchableOpacity>
     )
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      {/* Slim top brand bar */}
       <View
         style={{
-          flexDirection: "row",
-          alignItems: "center",
-          paddingHorizontal: 16,
-          paddingTop: insets.top + 6,
-          paddingBottom: 10,
+          paddingTop: insets.top,
           backgroundColor: colors.background,
-          borderBottomWidth: 0.5,
-          borderBottomColor: colors.border,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.borderLight,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Image
-            source={require("@/assets/images/icon.png")}
-            style={{ width: 28, height: 28, borderRadius: 8 }}
-            resizeMode="contain"
-          />
-          <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text, letterSpacing: -0.6 }}>
-            MiniSub
-          </Text>
-        </View>
-        <View style={{ flex: 1 }} />
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={showSearchModal}
-          accessibilityLabel="Search"
-          style={{ padding: 6 }}
+        <View
+          style={{
+            height: 44,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingHorizontal: 16,
+          }}
         >
-          <Search size={18} color={colors.mutedText} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => setUserMenuOpen(true)}
-          accessibilityLabel={avatarLabel}
-          style={{ marginLeft: 2, padding: 2 }}
-        >
-          {user?.imageUrl ? (
-            <ExpoImage
-              source={{ uri: user.imageUrl }}
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => router.push("/(tabs)" as never)}
+            style={{ minHeight: 44, justifyContent: "center" }}
+          >
+            <Text
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 15,
-                borderWidth: 1,
-                borderColor: colors.border,
+                fontSize: 14,
+                fontWeight: "500",
+                color: colors.text,
+                letterSpacing: -0.2,
               }}
-              contentFit="cover"
-            />
-          ) : (
-            <View
+            >
+              MiniSub
+            </Text>
+          </TouchableOpacity>
+
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={showSearchModal}
+              accessibilityLabel="Search"
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 15,
-                backgroundColor: colors.primary,
+                width: 44,
+                height: 44,
+                borderRadius: Radii.control,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Text style={{ fontSize: 13, fontWeight: "600", color: colors.primaryForeground }}>
-                {avatarInitial}
-              </Text>
-            </View>
-          )}
-        </TouchableOpacity>
+              <Search size={16} color={colors.mutedText} strokeWidth={1.6} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => setUserMenuOpen(true)}
+              accessibilityLabel={avatarLabel}
+              style={{
+                width: 44,
+                height: 44,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {user?.imageUrl ? (
+                <ExpoImage
+                  source={{ uri: user.imageUrl }}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: Radii.full,
+                  }}
+                  contentFit="cover"
+                />
+              ) : (
+                <View
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: Radii.full,
+                    backgroundColor: colors.surface,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: "600",
+                      color: colors.text,
+                    }}
+                  >
+                    {avatarInitials}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
       </View>
 
-      {/* Screens */}
       <View style={{ flex: 1 }}>
         {section ? (
           <SectionHeader
@@ -245,54 +300,48 @@ export default function TabLayout() {
         </Tabs>
       </View>
 
-      {/* Floating dock */}
       <View
         style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          alignItems: "center",
-          paddingHorizontal: 12,
-          paddingBottom: Math.max(12, insets.bottom),
-          pointerEvents: "box-none",
+          backgroundColor: colors.well,
+          borderTopWidth: 1,
+          borderTopColor: colors.borderLight,
+          paddingBottom: insets.bottom,
         }}
       >
         <View
           style={{
             flexDirection: "row",
             alignItems: "center",
-            gap: 1,
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 999,
-            padding: 6,
-            maxWidth: "100%",
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.32,
-            shadowRadius: 18,
-            elevation: 10,
+            paddingHorizontal: 4,
           }}
         >
           {leftTabs.map(renderTab)}
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            accessibilityLabel="Quick add"
-            onPress={() => setQuickAddOpen(true)}
+          <View
             style={{
-              width: 48,
-              height: 48,
-              borderRadius: 16,
-              backgroundColor: colors.primary,
+              flex: 1,
+              minHeight: 48,
               alignItems: "center",
               justifyContent: "center",
+              paddingVertical: 6,
             }}
           >
-            <Plus size={22} color={colors.primaryForeground} strokeWidth={2.4} />
-          </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              accessibilityLabel="Quick add"
+              onPress={() => setQuickAddOpen(true)}
+              style={{
+                width: 48,
+                height: 36,
+                borderRadius: Radii.control,
+                backgroundColor: colors.stone,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Plus size={18} color={colors.stoneForeground} strokeWidth={2.2} />
+            </TouchableOpacity>
+          </View>
 
           {rightTabs.map(renderTab)}
         </View>
@@ -307,7 +356,7 @@ export default function TabLayout() {
       <ClerkUserMenu
         visible={userMenuOpen}
         onClose={() => setUserMenuOpen(false)}
-        topOffset={insets.top + 52}
+        topOffset={insets.top + 48}
       />
     </View>
   )

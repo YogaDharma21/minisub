@@ -7,10 +7,10 @@ import {
   ScrollView,
   FlatList,
 } from "react-native"
-import { Search, X, Plus } from "lucide-react-native"
+import { X } from "lucide-react-native"
 import { DEFAULT_TEMPLATES, SubscriptionTemplate } from "@/constants/default-templates"
 import { categories } from "@/constants/categories"
-import { DynamicIcon } from "@/components/dynamic-icon"
+import { Radii } from "@/constants/theme"
 import { useThemeColor } from "@/hooks/use-theme-color"
 
 interface TemplateListProps {
@@ -27,8 +27,7 @@ export function TemplateList({ onSelect, onCustomCreate }: TemplateListProps) {
 
   const filteredTemplates = useMemo(() => {
     return DEFAULT_TEMPLATES.filter((t) => {
-      const matchesCat =
-        activeCategory === "all" || t.category === activeCategory
+      const matchesCat = activeCategory === "all" || t.category === activeCategory
       const matchesSearch = !q || t.name.toLowerCase().includes(q)
       return matchesCat && matchesSearch
     })
@@ -36,24 +35,20 @@ export function TemplateList({ onSelect, onCustomCreate }: TemplateListProps) {
 
   return (
     <View style={{ flex: 1 }}>
-      {/* Search Bar */}
-      <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6 }}>
+      <View style={{ paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8 }}>
         <View
           style={{
             flexDirection: "row",
             alignItems: "center",
-            backgroundColor: colors.surfaceInset,
-            borderRadius: 12,
+            backgroundColor: colors.well,
+            borderRadius: Radii.control,
             paddingHorizontal: 12,
             height: 44,
             gap: 8,
-            borderWidth: 1,
-            borderColor: colors.border,
           }}
         >
-          <Search size={16} color={colors.mutedText} />
           <TextInput
-            placeholder="Search popular services (Netflix, Spotify, ChatGPT)..."
+            placeholder="Search templates"
             placeholderTextColor={colors.subtleText}
             value={search}
             onChangeText={setSearch}
@@ -61,22 +56,17 @@ export function TemplateList({ onSelect, onCustomCreate }: TemplateListProps) {
           />
           {search ? (
             <TouchableOpacity onPress={() => setSearch("")} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <X size={16} color={colors.mutedText} />
+              <X size={15} color={colors.mutedText} />
             </TouchableOpacity>
           ) : null}
         </View>
       </View>
 
-      {/* Category Pills (fixed height container so it never squishes) */}
-      <View style={{ height: 46, justifyContent: "center", flexGrow: 0 }}>
+      <View style={{ height: 42, justifyContent: "center", flexGrow: 0 }}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-            gap: 8,
-            alignItems: "center",
-          }}
+          contentContainerStyle={{ paddingHorizontal: 18, gap: 14, alignItems: "center" }}
         >
           {categories.map((cat) => {
             const isSelected = activeCategory === cat.value
@@ -84,23 +74,19 @@ export function TemplateList({ onSelect, onCustomCreate }: TemplateListProps) {
               <TouchableOpacity
                 key={cat.value}
                 onPress={() => setActiveCategory(cat.value)}
-                activeOpacity={0.7}
+                activeOpacity={0.75}
                 style={{
-                  height: 32,
-                  paddingHorizontal: 14,
-                  borderRadius: 16,
-                  alignItems: "center",
+                  minHeight: 32,
                   justifyContent: "center",
-                  backgroundColor: isSelected ? colors.primary : colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: isSelected ? colors.primary : colors.border,
+                  borderBottomWidth: 1,
+                  borderBottomColor: isSelected ? colors.text : "transparent",
                 }}
               >
                 <Text
                   style={{
                     fontSize: 12,
-                    fontWeight: "600",
-                    color: isSelected ? colors.primaryForeground : colors.mutedText,
+                    fontWeight: isSelected ? "500" : "400",
+                    color: isSelected ? colors.text : colors.subtleText,
                   }}
                 >
                   {cat.label}
@@ -111,89 +97,55 @@ export function TemplateList({ onSelect, onCustomCreate }: TemplateListProps) {
         </ScrollView>
       </View>
 
-      {/* Custom Subscription banner */}
-      <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 }}>
-        <TouchableOpacity
-          onPress={onCustomCreate}
-          activeOpacity={0.7}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            backgroundColor: colors.surfaceInset,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 12,
-            padding: 12,
-            gap: 12,
-          }}
-        >
-          <View
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 14,
-              backgroundColor: colors.primary,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Plus size={20} color={colors.primaryForeground} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 14, fontWeight: "500", color: colors.text }}>
-              Custom Subscription
-            </Text>
-            <Text style={{ fontSize: 11, color: colors.mutedText, marginTop: 1 }}>
-              Create a blank subscription with custom price, cycle & icon
-            </Text>
-          </View>
-        </TouchableOpacity>
-      </View>
-
-      {/* Templates List */}
       <FlatList
         data={filteredTemplates}
         keyExtractor={(item) => item.name}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 8 }}
+        contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 24 }}
+        ListHeaderComponent={
+          <TouchableOpacity
+            onPress={onCustomCreate}
+            activeOpacity={0.75}
+            style={{
+              minHeight: 50,
+              paddingVertical: 12,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              borderBottomWidth: 1,
+              borderBottomColor: colors.borderLight,
+            }}
+          >
+            <Text style={{ fontSize: 14, fontWeight: "500", color: colors.text }}>
+              Custom bill
+            </Text>
+            <Text style={{ fontSize: 12, color: colors.signal }}>Create</Text>
+          </TouchableOpacity>
+        }
         renderItem={({ item }) => (
           <TouchableOpacity
             onPress={() => onSelect(item)}
-            activeOpacity={0.7}
+            activeOpacity={0.75}
             style={{
+              minHeight: 50,
+              paddingVertical: 12,
               flexDirection: "row",
               alignItems: "center",
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 12,
-              padding: 12,
+              justifyContent: "space-between",
               gap: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.borderLight,
             }}
           >
-            <View
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 14,
-                backgroundColor: colors.surfaceInset,
-                borderWidth: 1,
-                borderColor: colors.border,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <DynamicIcon name={item.icon} size={18} color={colors.text} />
-            </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: "500", color: colors.text }}>
+              <Text style={{ fontSize: 14, color: colors.text }}>
                 {item.name}
               </Text>
-              <Text style={{ fontSize: 11, color: colors.mutedText, textTransform: "capitalize", marginTop: 1 }}>
+              <Text style={{ fontSize: 12, color: colors.subtleText, textTransform: "capitalize" }}>
                 {item.category}
               </Text>
             </View>
-            <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text }}>
-              ${item.defaultPrice} per month
+            <Text style={{ fontSize: 12, color: colors.mutedText, fontVariant: ["tabular-nums"] }}>
+              ${item.defaultPrice}
             </Text>
           </TouchableOpacity>
         )}

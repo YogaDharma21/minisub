@@ -4,18 +4,18 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  TextInput,
   Modal,
 } from "react-native"
 import { useMutation } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { X } from "lucide-react-native"
-import { DynamicIcon } from "@/components/dynamic-icon"
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { Radii, Type } from "@/constants/theme"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert, AccountEditing } from "@/hooks/use-alert"
 import { accountTypeMeta, accountTypes } from "@/constants/finance"
-import { colorPresets } from "@/constants/categories"
 import { currencies } from "@/constants/currencies"
 
 interface AddAccountSheetProps {
@@ -23,6 +23,8 @@ interface AddAccountSheetProps {
   onClose: () => void
   editing?: AccountEditing | null
 }
+
+const SWATCHES = ["#506384", "#3e4252", "#76756f", "#4d6b57"]
 
 export function AddAccountSheet({ visible, onClose, editing }: AddAccountSheetProps) {
   const { colors } = useThemeColor()
@@ -37,16 +39,16 @@ export function AddAccountSheet({ visible, onClose, editing }: AddAccountSheetPr
   const [balance, setBalance] = useState(editing ? String(editing.balance) : "")
   const [currency, setCurrency] = useState(editing?.currency ?? primaryCurrency)
   const [last4, setLast4] = useState(editing?.last4 ?? "")
-  const [selectedColor, setSelectedColor] = useState(editing?.color ?? "#6366F1")
+  const [selectedColor, setSelectedColor] = useState(editing?.color ?? SWATCHES[0])
 
   const handleSave = async () => {
     if (!name.trim()) {
-      showToast("Please enter an account name", "error")
+      showToast("Enter an account name", "error")
       return
     }
     const parsed = parseFloat(balance || "0")
     if (isNaN(parsed)) {
-      showToast("Please enter a valid balance", "error")
+      showToast("Enter a valid balance", "error")
       return
     }
     try {
@@ -85,16 +87,18 @@ export function AddAccountSheet({ visible, onClose, editing }: AddAccountSheetPr
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="fade"
       onRequestClose={onClose}
     >
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }}>
+      <View style={{ flex: 1, backgroundColor: "rgba(10,10,15,0.72)", justifyContent: "flex-end" }}>
         <TouchableOpacity activeOpacity={1} onPress={onClose} style={{ flex: 1 }} />
         <View
           style={{
-            backgroundColor: colors.background,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
+            backgroundColor: colors.card,
+            borderTopWidth: 1,
+            borderColor: colors.border,
+            borderTopLeftRadius: Radii.overlay,
+            borderTopRightRadius: Radii.overlay,
             maxHeight: "90%",
             paddingBottom: 28,
           }}
@@ -104,194 +108,144 @@ export function AddAccountSheet({ visible, onClose, editing }: AddAccountSheetPr
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              paddingHorizontal: 16,
-              paddingVertical: 14,
+              paddingHorizontal: 18,
+              paddingVertical: 12,
               borderBottomWidth: 1,
               borderBottomColor: colors.borderLight,
             }}
           >
-            <Text style={{ fontSize: 18, fontWeight: "600", letterSpacing: -0.4, color: colors.text }}>
-              {editing ? "Edit Account" : "Add Account"}
+            <Text style={{ fontSize: 15, fontWeight: "500", color: colors.text }}>
+              {editing ? "Edit account" : "Add account"}
             </Text>
             <TouchableOpacity
               onPress={onClose}
+              accessibilityLabel="Close dialog"
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 15,
-                backgroundColor: colors.surfaceInset,
+                width: 44,
+                height: 44,
                 alignItems: "center",
                 justifyContent: "center",
+                marginRight: -10,
               }}
             >
-              <X size={15} color={colors.text} />
+              <X size={16} color={colors.mutedText} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }} keyboardShouldPersistTaps="handled">
-            <View style={{ gap: 4 }}>
-              <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>TYPE</Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {accountTypes.map((t) => (
-                  <TouchableOpacity
-                    key={t.value}
-                    onPress={() => setType(t.value)}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 4,
-                      paddingHorizontal: 10,
-                      paddingVertical: 7,
-                      borderRadius: 14,
-                      backgroundColor: type === t.value ? colors.primary : colors.surfaceInset,
-                    }}
-                  >
-                    <DynamicIcon
-                      name={t.icon}
-                      size={13}
-                      color={type === t.value ? colors.primaryForeground : colors.mutedText}
-                    />
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: "600",
-                        color: type === t.value ? colors.primaryForeground : colors.mutedText,
-                      }}
-                    >
-                      {t.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-
-            <View style={{ gap: 4 }}>
-              <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>NAME</Text>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="e.g. BCA Checking, Cash Wallet"
-                placeholderTextColor={colors.mutedText}
-                style={{
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 14,
-                  paddingHorizontal: 10,
-                  paddingVertical: 9,
-                  fontSize: 14,
-                  color: colors.text,
-                  backgroundColor: colors.surfaceInset,
-                }}
-              />
-            </View>
-
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>BALANCE</Text>
-                <TextInput
-                  value={balance}
-                  onChangeText={setBalance}
-                  keyboardType="numeric"
-                  placeholder="0.00"
-                  placeholderTextColor={colors.mutedText}
-                  style={{
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 14,
-                    paddingHorizontal: 10,
-                    paddingVertical: 9,
-                    fontSize: 14,
-                    color: colors.text,
-                    backgroundColor: colors.surfaceInset,
-                  }}
-                />
-              </View>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>CURRENCY</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4 }}>
-                  {currencies.map((c) => (
+          <ScrollView contentContainerStyle={{ padding: 18, gap: 16 }} keyboardShouldPersistTaps="handled">
+            <View style={{ gap: 8 }}>
+              <Text style={[Type.label, { color: colors.mutedText }]}>Type</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {accountTypes.map((t) => {
+                  const active = type === t.value
+                  return (
                     <TouchableOpacity
-                      key={c.value}
-                      onPress={() => setCurrency(c.value)}
+                      key={t.value}
+                      onPress={() => setType(t.value)}
                       style={{
-                        paddingHorizontal: 10,
-                        paddingVertical: 9,
-                        borderRadius: 14,
-                        backgroundColor: currency === c.value ? colors.primary : colors.surfaceInset,
+                        minHeight: 36,
+                        justifyContent: "center",
+                        paddingHorizontal: 12,
+                        borderRadius: Radii.control,
+                        backgroundColor: active ? colors.surfaceHover : colors.well,
                       }}
                     >
                       <Text
                         style={{
                           fontSize: 12,
-                          fontWeight: "500",
-                          color: currency === c.value ? colors.primaryForeground : colors.mutedText,
+                          fontWeight: active ? "500" : "400",
+                          color: active ? colors.text : colors.mutedText,
+                        }}
+                      >
+                        {t.label}
+                      </Text>
+                    </TouchableOpacity>
+                  )
+                })}
+              </View>
+            </View>
+
+            <Input
+              label="Name"
+              value={name}
+              onChangeText={setName}
+              placeholder="BCA Checking"
+            />
+
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <Input
+                label="Balance"
+                value={balance}
+                onChangeText={setBalance}
+                keyboardType="numeric"
+                placeholder="0"
+                style={Type.numeral}
+                containerStyle={{ flex: 1 }}
+              />
+              <Input
+                label="Last 4"
+                value={last4}
+                onChangeText={(v) => setLast4(v.replace(/[^0-9]/g, ""))}
+                placeholder="4821"
+                maxLength={4}
+                keyboardType="number-pad"
+                style={Type.numeral}
+                containerStyle={{ flex: 1 }}
+              />
+            </View>
+
+            <View style={{ gap: 8 }}>
+              <Text style={[Type.label, { color: colors.mutedText }]}>Currency</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {currencies.map((c) => {
+                  const active = currency === c.value
+                  return (
+                    <TouchableOpacity
+                      key={c.value}
+                      onPress={() => setCurrency(c.value)}
+                      style={{
+                        minHeight: 36,
+                        justifyContent: "center",
+                        paddingHorizontal: 12,
+                        borderRadius: Radii.control,
+                        backgroundColor: active ? colors.surfaceHover : colors.well,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: active ? "500" : "400",
+                          color: active ? colors.text : colors.mutedText,
                         }}
                       >
                         {c.value}
                       </Text>
                     </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
+                  )
+                })}
+              </ScrollView>
             </View>
 
-            <View style={{ gap: 4 }}>
-              <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>COLOR</Text>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                {colorPresets.slice(0, 8).map((c) => (
-                  <TouchableOpacity
-                    key={c}
-                    onPress={() => setSelectedColor(c)}
-                    style={{
-                      width: 26,
-                      height: 26,
-                      borderRadius: 13,
-                      backgroundColor: c,
-                      borderWidth: selectedColor.toLowerCase() === c.toLowerCase() ? 2.5 : 0,
-                      borderColor: colors.primary,
-                    }}
-                  />
-                ))}
-              </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              {SWATCHES.map((c) => (
+                <TouchableOpacity
+                  key={c}
+                  onPress={() => setSelectedColor(c)}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: Radii.control,
+                    backgroundColor: c,
+                    borderWidth: selectedColor.toLowerCase() === c.toLowerCase() ? 2 : 0,
+                    borderColor: colors.text,
+                  }}
+                />
+              ))}
             </View>
 
-            <View style={{ gap: 4 }}>
-              <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>LAST 4 (OPTIONAL)</Text>
-              <TextInput
-                value={last4}
-                onChangeText={(v) => setLast4(v.replace(/[^0-9]/g, ""))}
-                placeholder="e.g. 4242"
-                placeholderTextColor={colors.mutedText}
-                maxLength={4}
-                keyboardType="number-pad"
-                style={{
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 14,
-                  paddingHorizontal: 10,
-                  paddingVertical: 9,
-                  fontSize: 14,
-                  color: colors.text,
-                  backgroundColor: colors.surfaceInset,
-                }}
-              />
-            </View>
-
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <TouchableOpacity
-                onPress={onClose}
-                style={{ flex: 1, paddingVertical: 12, borderRadius: 999, backgroundColor: colors.surfaceInset, alignItems: "center" }}
-              >
-                <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleSave}
-                style={{ flex: 1, paddingVertical: 12, borderRadius: 999, backgroundColor: colors.primary, alignItems: "center" }}
-              >
-                <Text style={{ fontSize: 13, fontWeight: "500", color: colors.primaryForeground }}>
-                  {editing ? "Save" : "Add"}
-                </Text>
-              </TouchableOpacity>
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 10, paddingTop: 4 }}>
+              <Button variant="ghost" onPress={onClose}>Cancel</Button>
+              <Button onPress={handleSave}>{editing ? "Save" : "Save account"}</Button>
             </View>
           </ScrollView>
         </View>

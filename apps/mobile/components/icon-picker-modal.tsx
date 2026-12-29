@@ -139,29 +139,28 @@ export function IconPickerModal({
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-        {/* Header */}
         <View
           style={{
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
             paddingHorizontal: 16,
-            paddingVertical: 14,
+            paddingVertical: 12,
             borderBottomWidth: 1,
             borderBottomColor: colors.borderLight,
           }}
         >
-          <Text style={{ fontSize: 17, fontWeight: "500", color: colors.text }}>
-            Choose Icon or Logo
+          <Text style={{ fontSize: 15, fontWeight: "500", color: colors.text }}>
+            Choose icon
           </Text>
           <TouchableOpacity
             onPress={onClose}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={{
-              width: 32,
-              height: 32,
-              borderRadius: 16,
-              backgroundColor: colors.surfaceInset,
+              width: 36,
+              height: 36,
+              borderRadius: 6,
+              backgroundColor: colors.surface,
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -170,13 +169,12 @@ export function IconPickerModal({
           </TouchableOpacity>
         </View>
 
-        {/* Tab switch */}
         <View
           style={{
             flexDirection: "row",
             paddingHorizontal: 16,
             paddingVertical: 10,
-            gap: 8,
+            gap: 18,
             borderBottomWidth: 1,
             borderBottomColor: colors.borderLight,
           }}
@@ -184,65 +182,60 @@ export function IconPickerModal({
           <TouchableOpacity
             onPress={() => setTab("icons")}
             style={{
-              flex: 1,
-              paddingVertical: 8,
-              borderRadius: 14,
-              backgroundColor: tab === "icons" ? colors.primary : colors.surfaceInset,
-              alignItems: "center",
+              minHeight: 36,
+              justifyContent: "center",
+              borderBottomWidth: 1,
+              borderBottomColor: tab === "icons" ? colors.text : "transparent",
             }}
           >
             <Text
               style={{
                 fontSize: 13,
-                fontWeight: "600",
-                color: tab === "icons" ? colors.primaryForeground : colors.mutedText,
+                fontWeight: tab === "icons" ? "500" : "400",
+                color: tab === "icons" ? colors.text : colors.subtleText,
               }}
             >
-              Lucide Icons
+              Icons
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setTab("domain")}
             style={{
-              flex: 1,
-              paddingVertical: 8,
-              borderRadius: 14,
-              backgroundColor: tab === "domain" ? colors.primary : colors.surfaceInset,
-              alignItems: "center",
+              minHeight: 36,
+              justifyContent: "center",
+              borderBottomWidth: 1,
+              borderBottomColor: tab === "domain" ? colors.text : "transparent",
             }}
           >
             <Text
               style={{
                 fontSize: 13,
-                fontWeight: "600",
-                color: tab === "domain" ? colors.primaryForeground : colors.mutedText,
+                fontWeight: tab === "domain" ? "500" : "400",
+                color: tab === "domain" ? colors.text : colors.subtleText,
               }}
             >
-              Domain Logo / URL
+              Domain logo
             </Text>
           </TouchableOpacity>
         </View>
 
         {tab === "icons" ? (
           <View style={{ flex: 1 }}>
-            {/* Search */}
             <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 }}>
               <View
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  backgroundColor: colors.surfaceInset,
-                  borderRadius: 999,
+                  backgroundColor: colors.well,
+                  borderRadius: 6,
                   paddingHorizontal: 12,
-                  height: 40,
+                  height: 44,
                   gap: 8,
-                  borderWidth: 1,
-                  borderColor: colors.border,
                 }}
               >
-                <Search size={16} color={colors.mutedText} />
+                <Search size={15} color={colors.mutedText} />
                 <TextInput
-                  placeholder="Search icons (e.g. music, chat, ai, card)..."
+                  placeholder="Search icons"
                   placeholderTextColor={colors.subtleText}
                   value={search}
                   onChangeText={setSearch}
@@ -256,40 +249,34 @@ export function IconPickerModal({
               </View>
             </View>
 
-            {/* Category pills */}
             {!q && (
-              <View style={{ height: 46, justifyContent: "center", flexGrow: 0 }}>
+              <View style={{ height: 44, justifyContent: "center", flexGrow: 0 }}>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ paddingHorizontal: 16, gap: 8, alignItems: "center" }}
+                  contentContainerStyle={{ paddingHorizontal: 16, gap: 12, alignItems: "center" }}
                 >
                   {Object.keys(ICON_CATEGORIES).map((cat) => (
                     <TouchableOpacity
                       key={cat}
                       onPress={() => setActiveCategory(cat)}
-                      activeOpacity={0.7}
+                      activeOpacity={0.75}
                       style={{
-                        height: 30,
-                        paddingHorizontal: 12,
-                        borderRadius: 15,
-                        alignItems: "center",
+                        minHeight: 32,
                         justifyContent: "center",
-                        backgroundColor:
-                          activeCategory === cat ? colors.primary : colors.surfaceInset,
-                        borderWidth: 1,
-                        borderColor:
-                          activeCategory === cat ? colors.primary : colors.border,
+                        borderBottomWidth: 1,
+                        borderBottomColor:
+                          activeCategory === cat ? colors.text : "transparent",
                       }}
                     >
                       <Text
                         style={{
-                          fontSize: 11,
-                          fontWeight: "600",
+                          fontSize: 12,
+                          fontWeight: activeCategory === cat ? "500" : "400",
                           color:
                             activeCategory === cat
-                              ? colors.primaryForeground
-                              : colors.mutedText,
+                              ? colors.text
+                              : colors.subtleText,
                         }}
                       >
                         {cat}
@@ -300,7 +287,6 @@ export function IconPickerModal({
               </View>
             )}
 
-            {/* Icon grid */}
             <FlatList
               data={filteredIcons}
               keyExtractor={(item) => item}
@@ -318,20 +304,16 @@ export function IconPickerModal({
                       flex: 1 / 5,
                       aspectRatio: 1,
                       margin: 4,
-                      borderRadius: 999,
-                      backgroundColor: isSelected
-                        ? colors.emeraldBackground
-                        : colors.surfaceInset,
-                      borderWidth: 1,
-                      borderColor: isSelected ? colors.emerald : colors.border,
+                      borderRadius: 6,
+                      backgroundColor: isSelected ? colors.pigment : colors.well,
                       alignItems: "center",
                       justifyContent: "center",
                     }}
                   >
                     <DynamicIcon
                       name={item}
-                      size={22}
-                      color={isSelected ? colors.emerald : colors.text}
+                      size={20}
+                      color={isSelected ? colors.pigmentForeground : colors.text}
                     />
                   </TouchableOpacity>
                 )
@@ -340,27 +322,24 @@ export function IconPickerModal({
           </View>
         ) : (
           <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
-            {/* Domain Logo Generator */}
             <View style={{ gap: 8 }}>
-              <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text }}>
-                Fetch Logo by Website Domain
+              <Text style={{ fontSize: 12, fontWeight: "500", color: colors.mutedText }}>
+                Domain
               </Text>
               <View
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  backgroundColor: colors.surfaceInset,
-                  borderRadius: 999,
+                  backgroundColor: colors.well,
+                  borderRadius: 6,
                   paddingHorizontal: 12,
                   height: 44,
                   gap: 8,
-                  borderWidth: 1,
-                  borderColor: colors.border,
                 }}
               >
-                <Globe size={16} color={colors.mutedText} />
+                <Globe size={15} color={colors.mutedText} />
                 <TextInput
-                  placeholder="e.g. netflix.com, spotify.com"
+                  placeholder="netflix.com"
                   placeholderTextColor={colors.subtleText}
                   value={domainInput}
                   onChangeText={setDomainInput}
@@ -379,22 +358,20 @@ export function IconPickerModal({
                     }}
                     style={{
                       flex: 1,
-                      backgroundColor: colors.surfaceInset,
-                      borderRadius: 999,
+                      backgroundColor: colors.well,
+                      borderRadius: 6,
                       padding: 12,
                       alignItems: "center",
-                      borderWidth: 1,
-                      borderColor: colors.border,
                       gap: 8,
                     }}
                   >
                     <Image
                       source={{ uri: googleFavicon }}
-                      style={{ width: 36, height: 36, borderRadius: 8 }}
+                      style={{ width: 32, height: 32, borderRadius: 6 }}
                       contentFit="contain"
                     />
-                    <Text style={{ fontSize: 11, color: colors.text, fontWeight: "600" }}>
-                      Favicon Logo
+                    <Text style={{ fontSize: 11, color: colors.text, fontWeight: "500" }}>
+                      Favicon
                     </Text>
                   </TouchableOpacity>
 
@@ -405,32 +382,29 @@ export function IconPickerModal({
                     }}
                     style={{
                       flex: 1,
-                      backgroundColor: colors.surfaceInset,
-                      borderRadius: 999,
+                      backgroundColor: colors.well,
+                      borderRadius: 6,
                       padding: 12,
                       alignItems: "center",
-                      borderWidth: 1,
-                      borderColor: colors.border,
                       gap: 8,
                     }}
                   >
                     <Image
                       source={{ uri: clearbitLogo }}
-                      style={{ width: 36, height: 36, borderRadius: 8 }}
+                      style={{ width: 32, height: 32, borderRadius: 6 }}
                       contentFit="contain"
                     />
-                    <Text style={{ fontSize: 11, color: colors.text, fontWeight: "600" }}>
-                      Clearbit HD Logo
+                    <Text style={{ fontSize: 11, color: colors.text, fontWeight: "500" }}>
+                      Logo
                     </Text>
                   </TouchableOpacity>
                 </View>
               ) : null}
             </View>
 
-            {/* Custom Image URL */}
             <View style={{ gap: 8, marginTop: 12 }}>
-              <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text }}>
-                Or Custom Image URL
+              <Text style={{ fontSize: 12, fontWeight: "500", color: colors.mutedText }}>
+                Custom image URL
               </Text>
               <TextInput
                 placeholder="https://..."
@@ -439,12 +413,10 @@ export function IconPickerModal({
                 onChangeText={setCustomUrl}
                 autoCapitalize="none"
                 style={{
-                  backgroundColor: colors.surfaceInset,
-                  borderRadius: 999,
+                  backgroundColor: colors.well,
+                  borderRadius: 6,
                   paddingHorizontal: 12,
                   height: 44,
-                  borderWidth: 1,
-                  borderColor: colors.border,
                   color: colors.text,
                   fontSize: 13,
                 }}
@@ -456,20 +428,21 @@ export function IconPickerModal({
                     onClose()
                   }}
                   style={{
-                    backgroundColor: colors.primary,
-                    borderRadius: 999,
-                    paddingVertical: 10,
+                    backgroundColor: colors.stone,
+                    borderRadius: 6,
+                    minHeight: 44,
+                    justifyContent: "center",
                     alignItems: "center",
                   }}
                 >
                   <Text
                     style={{
-                      color: colors.primaryForeground,
+                      color: colors.stoneForeground,
                       fontSize: 13,
                       fontWeight: "600",
                     }}
                   >
-                    Use Custom Image URL
+                    Use URL
                   </Text>
                 </TouchableOpacity>
               ) : null}

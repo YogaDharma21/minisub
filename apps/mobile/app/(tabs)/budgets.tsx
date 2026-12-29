@@ -10,288 +10,281 @@ import { SafeAreaView } from "react-native-safe-area-context"
 import { useMutation, useQuery } from "convex/react"
 import { useAuth } from "@clerk/expo"
 import { api } from "@/convex/_generated/api"
-import {
-  ChevronLeft,
-  ChevronRight,
-  PiggyBank,
-  Trash2,
-} from "lucide-react-native"
-import { DynamicIcon } from "@/components/dynamic-icon"
-import { SinkingFundsAllocator } from "@/components/sinking-funds-allocator"
-import { Label, Numeral, Surface } from "@/components/ui/surface"
+import { ChevronLeft, ChevronRight } from "lucide-react-native"
+import { Numeral } from "@/components/ui/surface"
+import { Radii } from "@/constants/theme"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert } from "@/hooks/use-alert"
 import { convertCurrency, formatCurrencyAmount } from "@/lib/currency"
-import { calculateSinkingFunds } from "@/lib/sinking-funds"
 import {
   financeCategoryMeta,
   currentMonthKey,
-  monthLabel,
   shiftMonth,
 } from "@/constants/finance"
 
 export default function BudgetsScreen() {
   const { colors } = useThemeColor()
   const { isSignedIn } = useAuth()
-  const { showToast } = useAlert()
+  const { showAlert, showToast, showAddBudget } = useAlert()
   const [month, setMonth] = useState(currentMonthKey())
 
   const budgets = useQuery(api.budgets.list, isSignedIn ? { month } : "skip")
-  const transactions = useQuery(api.transactions.list, isSignedIn ? { month } : "skip")
-  const subscriptions = useQuery(api.subscriptions.list, isSignedIn ? {} : "skip")
+  const transactions = useQuery(
+    api.transactions.list,
+    isSignedIn ? { month } : "skip"
+  )
   const removeMutation = useMutation(api.budgets.remove)
 
   const { primaryCurrency, rates } = usePrimaryCurrency()
 
   const rows = useMemo(() => {
     const txns = transactions || []
-    return (budgets || []).map((b) => {
-      const meta = financeCategoryMeta(b.category)
-      const spentNative = txns
-        .filter((t) => t.type === "expense" && t.category === b.category)
-        .reduce((s, t) => s + t.amount, 0)
-      const spent = convertCurrency(spentNative, b.currency, primaryCurrency, rates)
-      const cap = convertCurrency(b.amount, b.currency, primaryCurrency, rates)
-      const pct = cap > 0 ? Math.round((spent / cap) * 100) : 0
-      const remaining = cap - spent
-      return { budget: b, meta, spent, cap, pct, remaining }
-    }).sort((a, b) => b.pct - a.pct)
+    return (budgets || [])
+      .map((b) => {
+        const meta = financeCategoryMeta(b.category)
+        const spentNative = txns
+          .filter((t) => t.type === "expense" && t.category === b.category)
+          .reduce((s, t) => s + t.amount, 0)
+        const spent = convertCurrency(spentNative, b.currency, primaryCurrency, rates)
+        const cap = convertCurrency(b.amount, b.currency, primaryCurrency, rates)
+        const pct = cap > 0 ? Math.round((spent / cap) * 100) : 0
+        return { budget: b, meta, spent, cap, pct }
+      })
+      .sort((a, b) => b.pct - a.pct)
   }, [budgets, transactions, primaryCurrency, rates])
-
-  const subscriptionSpendByCategory = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const s of subscriptions || []) {
-      if (s.isActive === false) continue
-      const cycle = (s.cycle || "monthly").toLowerCase()
-      let nativeMonthly = s.price
-      if (cycle === "quarterly") nativeMonthly = s.price / 3
-      else if (cycle === "semi-annual") nativeMonthly = s.price / 6
-      else if (cycle === "yearly") nativeMonthly = s.price / 12
-      else if (cycle === "weekly") nativeMonthly = s.price * 4.33
-      else if (cycle === "daily") nativeMonthly = s.price * 30
-      else if (cycle === "none") nativeMonthly = 0
-      const converted = convertCurrency(nativeMonthly, s.currency, primaryCurrency, rates)
-      map.set(s.category, (map.get(s.category) || 0) + converted)
-    }
-    return map
-  }, [subscriptions, primaryCurrency, rates])
 
   const totals = useMemo(() => {
     const cap = rows.reduce((s, r) => s + r.cap, 0)
     const spent = rows.reduce((s, r) => s + r.spent, 0)
-    return { cap, spent, pct: cap > 0 ? Math.round((spent / cap) * 100) : 0 }
+    return {
+      cap,
+      spent,
+      pct: cap > 0 ? Math.min(100, Math.round((spent / cap) * 100)) : 0,
+    }
   }, [rows])
 
-  const sinkingFunds = useMemo(
-    () => calculateSinkingFunds(subscriptions, month, primaryCurrency, rates),
-    [subscriptions, month, primaryCurrency, rates]
-  )
-
-  const handleDelete = async (id: string) => {
-    try {
-      await removeMutation({ id: id as never })
-      showToast("Budget removed", "success")
-    } catch {
-      showToast("Failed to remove budget", "error")
-    }
+  const handleDelete = (id: string, label: string) => {
+    showAlert({
+      title: "Remove budget",
+      message: `Remove monthly cap for ${label}?`,
+      icon: "warning",
+      buttons: [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await removeMutation({ id: id as never })
+              showToast("Budget removed", "success")
+            } catch {
+              showToast("Failed to remove budget", "error")
+            }
+          },
+        },
+      ],
+    })
   }
 
   return (
-    <SafeAreaView edges={["bottom", "left", "right"]} style={{ flex: 1, backgroundColor: colors.background }}>
+    <SafeAreaView
+      edges={["left", "right"]}
+      style={{ flex: 1, backgroundColor: colors.background }}
+    >
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingVertical: 14,
-          gap: 14,
-          paddingBottom: 110,
+          paddingTop: 12,
+          paddingBottom: 40,
+          gap: 28,
         }}
       >
-        {/* Month + totals */}
-        <Surface style={{ padding: 18, gap: 14 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-            <View style={{ gap: 3 }}>
-              <Label>Budgets</Label>
-              <Text style={{ fontSize: 15, fontWeight: "500", letterSpacing: -0.2, color: colors.text }}>
-                {monthLabel(month)}
-              </Text>
-            </View>
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              <TouchableOpacity
-                onPress={() => setMonth(shiftMonth(month, -1))}
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 999,
-                  backgroundColor: colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <ChevronLeft size={15} color={colors.text} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setMonth(shiftMonth(month, 1))}
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 999,
-                  backgroundColor: colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <ChevronRight size={15} color={colors.text} />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-            <Numeral style={{ fontSize: 28 }}>
-              {formatCurrencyAmount(totals.spent, primaryCurrency)}
-            </Numeral>
-            <Text style={{ fontSize: 11, color: colors.mutedText, paddingBottom: 5 }}>
-              of {formatCurrencyAmount(totals.cap, primaryCurrency)} · {totals.pct}%
-            </Text>
-          </View>
-
-          {totals.cap > 0 ? (
-            <View
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              accessibilityLabel="Previous month"
+              onPress={() => setMonth(shiftMonth(month, -1))}
               style={{
-                height: 3,
-                borderRadius: 999,
-                backgroundColor: colors.surfaceInset,
-                overflow: "hidden",
+                width: 44,
+                height: 44,
+                borderRadius: Radii.control,
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
-              <View
-                style={{
-                  height: "100%",
-                  width: `${Math.min(100, totals.pct)}%`,
-                  backgroundColor:
-                    totals.spent > totals.cap
-                      ? colors.negative
-                      : totals.pct >= 85
-                      ? colors.warning
-                      : colors.text,
-                }}
-              />
-            </View>
-          ) : null}
-        </Surface>
+              <ChevronLeft size={16} color={colors.mutedText} />
+            </TouchableOpacity>
+            <Text
+              style={{
+                fontSize: 12,
+                color: colors.mutedText,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {month}
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              accessibilityLabel="Next month"
+              onPress={() => setMonth(shiftMonth(month, 1))}
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: Radii.control,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ChevronRight size={16} color={colors.mutedText} />
+            </TouchableOpacity>
+          </View>
 
-        {/* Budget rows */}
-        {budgets === undefined || transactions === undefined ? (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 20 }} />
-        ) : rows.length === 0 ? (
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={showAddBudget}
+            style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 4 }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: "500", color: colors.mutedText }}>
+              Add budget
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={{ gap: 12 }}>
           <View
             style={{
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderStyle: "dashed",
-              borderRadius: 24,
-              padding: 28,
-              alignItems: "center",
-              gap: 6,
+              flexDirection: "row",
+              alignItems: "baseline",
+              justifyContent: "space-between",
+              gap: 12,
+              flexWrap: "wrap",
             }}
           >
-            <PiggyBank size={24} color={colors.subtleText} />
-            <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>
-              No budgets for {monthLabel(month).split(" ")[0]}
-            </Text>
-            <Text style={{ fontSize: 11, color: colors.mutedText, textAlign: "center" }}>
-              Set per-category spending limits to track progress
+            <Numeral
+              style={{
+                fontSize: 32,
+                fontWeight: "400",
+                letterSpacing: -0.8,
+                lineHeight: 36,
+              }}
+            >
+              {formatCurrencyAmount(totals.spent, primaryCurrency)}
+            </Numeral>
+            <Text
+              style={{
+                fontSize: 13,
+                color: colors.mutedText,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              of {formatCurrencyAmount(totals.cap, primaryCurrency)}
             </Text>
           </View>
+
+          <View
+            style={{
+              height: 4,
+              borderRadius: Radii.cell,
+              backgroundColor: colors.surfaceHover,
+              overflow: "hidden",
+            }}
+          >
+            <View
+              style={{
+                height: "100%",
+                width: `${totals.pct}%`,
+                borderRadius: Radii.cell,
+                backgroundColor:
+                  totals.spent > totals.cap && totals.cap > 0
+                    ? colors.negative
+                    : totals.pct >= 85
+                    ? colors.warning
+                    : colors.signal,
+              }}
+            />
+          </View>
+        </View>
+
+        {budgets === undefined || transactions === undefined ? (
+          <ActivityIndicator size="small" color={colors.mutedText} style={{ marginTop: 12 }} />
+        ) : rows.length === 0 ? (
+          <Text style={{ fontSize: 13, color: colors.mutedText, paddingVertical: 12 }}>
+            No budgets for {month}
+          </Text>
         ) : (
-          rows.map(({ budget, meta, spent, cap, pct, remaining }) => {
-            const subSpend = subscriptionSpendByCategory.get(budget.category) || 0
-            return (
-              <View
-                key={budget._id}
-                style={{
-                  backgroundColor: colors.card,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 20,
-                  padding: 16,
-                  gap: 10,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                  <View
-                    style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: 999,
-                      backgroundColor: colors.surfaceInset,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <DynamicIcon name={meta.icon} size={15} color={colors.mutedText} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>
-                      {meta.label}
-                    </Text>
-                    <Text style={{ fontSize: 11, color: colors.mutedText }}>
-                      {formatCurrencyAmount(spent, primaryCurrency)} of{" "}
-                      {formatCurrencyAmount(cap, primaryCurrency)}
-                      {subSpend > 0 ? ` · incl. ${formatCurrencyAmount(subSpend, primaryCurrency)} subs` : ""}
-                    </Text>
-                  </View>
-                  <Numeral
-                    style={{
-                      fontSize: 13,
-                      color: remaining < 0 ? colors.negative : pct >= 85 ? colors.warning : colors.text,
-                    }}
-                  >
-                    {pct}%
-                  </Numeral>
-                  <TouchableOpacity onPress={() => handleDelete(budget._id)} style={{ padding: 4 }}>
-                    <Trash2 size={14} color={colors.mutedText} />
-                  </TouchableOpacity>
-                </View>
-                <View
+          <View>
+            {rows.map(({ budget, meta, spent, cap, pct }) => {
+              const barPct = Math.min(100, Math.max(0, pct))
+              const barColor =
+                spent > cap
+                  ? colors.negative
+                  : pct >= 75
+                  ? colors.warning
+                  : colors.signal
+              return (
+                <TouchableOpacity
+                  key={budget._id}
+                  activeOpacity={0.75}
+                  onPress={() => handleDelete(budget._id, meta.label)}
+                  accessibilityHint="Tap to remove budget"
                   style={{
-                    height: 3,
-                    borderRadius: 999,
-                    backgroundColor: colors.surfaceInset,
-                    overflow: "hidden",
+                    minHeight: 56,
+                    paddingVertical: 12,
+                    gap: 8,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.borderLight,
                   }}
                 >
                   <View
                     style={{
-                      height: "100%",
-                      width: `${Math.min(100, pct)}%`,
-                      backgroundColor: remaining < 0 ? colors.negative : pct >= 85 ? colors.warning : colors.text,
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 12,
                     }}
-                  />
-                </View>
-                <Text style={{ fontSize: 11, color: remaining < 0 ? colors.negative : colors.mutedText, fontWeight: remaining < 0 ? "500" : "400" }}>
-                  {remaining >= 0
-                    ? `${formatCurrencyAmount(remaining, primaryCurrency)} remaining`
-                    : `Over by ${formatCurrencyAmount(Math.abs(remaining), primaryCurrency)}`}
-                </Text>
-              </View>
-            )
-          })
-        )}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={{ fontSize: 14, color: colors.text, flex: 1 }}
+                    >
+                      {meta.label}
+                    </Text>
+                    <Numeral style={{ fontSize: 12, color: colors.mutedText }}>
+                      {formatCurrencyAmount(spent, primaryCurrency)} of{" "}
+                      {formatCurrencyAmount(cap, primaryCurrency)}
+                    </Numeral>
+                  </View>
 
-        <SinkingFundsAllocator
-          items={sinkingFunds.items}
-          totals={sinkingFunds.totals}
-          primaryCurrency={primaryCurrency}
-          isLoading={subscriptions === undefined}
-        />
+                  <View
+                    style={{
+                      height: 3,
+                      borderRadius: Radii.cell,
+                      backgroundColor: colors.surfaceHover,
+                      overflow: "hidden",
+                    }}
+                  >
+                    <View
+                      style={{
+                        height: "100%",
+                        width: `${barPct}%`,
+                        borderRadius: Radii.cell,
+                        backgroundColor: barColor,
+                      }}
+                    />
+                  </View>
+                </TouchableOpacity>
+              )
+            })}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   )

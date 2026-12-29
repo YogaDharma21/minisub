@@ -7,14 +7,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native"
-import {
-  Check,
-  Compass,
-  ExternalLink,
-  RotateCcw,
-  X,
-} from "lucide-react-native"
+import { Check, X } from "lucide-react-native"
 import { Button } from "@/components/ui/button"
+import { Radii } from "@/constants/theme"
 import { getCancellationGuide } from "@/constants/default-templates"
 import { useThemeColor } from "@/hooks/use-theme-color"
 
@@ -25,17 +20,15 @@ interface CancellationGuideModalProps {
   customCancelUrl?: string
 }
 
-interface CancellationGuideContentProps {
-  subscriptionName: string
-  customCancelUrl?: string
-  onClose: () => void
-}
-
 function CancellationGuideContent({
   subscriptionName,
   customCancelUrl,
   onClose,
-}: CancellationGuideContentProps) {
+}: {
+  subscriptionName: string
+  customCancelUrl?: string
+  onClose: () => void
+}) {
   const { colors } = useThemeColor()
   const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({})
 
@@ -43,26 +36,6 @@ function CancellationGuideContent({
     () => getCancellationGuide(subscriptionName, customCancelUrl),
     [subscriptionName, customCancelUrl]
   )
-
-  const toggleStep = (index: number) => {
-    setCheckedSteps((prev) => ({
-      ...prev,
-      [index]: !prev[index],
-    }))
-  }
-
-  const completedCount = useMemo(
-    () => guide.steps.filter((_, idx) => !!checkedSteps[idx]).length,
-    [guide.steps, checkedSteps]
-  )
-
-  const progressPercentage =
-    guide.steps.length > 0
-      ? Math.round((completedCount / guide.steps.length) * 100)
-      : 0
-
-  const allCompleted =
-    completedCount === guide.steps.length && guide.steps.length > 0
 
   const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(
     `how to cancel ${subscriptionName} subscription`
@@ -75,255 +48,71 @@ function CancellationGuideContent({
         maxWidth: 400,
         maxHeight: "85%",
         backgroundColor: colors.card,
-        borderRadius: 24,
+        borderRadius: Radii.overlay,
         borderWidth: 1,
         borderColor: colors.border,
         padding: 20,
-        gap: 14,
+        gap: 16,
       }}
     >
-      {/* Header */}
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 10,
-        }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-            flex: 1,
-          }}
-        >
-          <View
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              backgroundColor: colors.surfaceInset,
-              borderWidth: 1,
-              borderColor: colors.border,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Compass size={18} color={colors.text} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 16,
-                fontWeight: "600",
-                color: colors.text,
-              }}
-            >
-              Cancel {subscriptionName}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 12,
-                color: colors.mutedText,
-                marginTop: 1,
-              }}
-            >
-              {guide.isGeneric
-                ? "Standard cancellation walkthrough"
-                : "Step-by-step walkthrough guide"}
-            </Text>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          onPress={onClose}
-          activeOpacity={0.7}
-          style={{
-            width: 30,
-            height: 30,
-            borderRadius: 999,
-            backgroundColor: colors.surfaceInset,
-            borderWidth: 1,
-            borderColor: colors.border,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <X size={15} color={colors.mutedText} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Direct Cancellation Page Callout or Search Fallback */}
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
           gap: 12,
-          borderRadius: 16,
-          borderWidth: 1,
-          borderColor: colors.border,
-          backgroundColor: colors.surfaceInset,
-          padding: 12,
         }}
       >
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text
-            style={{
-              fontSize: 12,
-              fontWeight: "600",
-              color: colors.text,
-            }}
-          >
-            {guide.cancelUrl
-              ? "Direct Cancellation Page"
-              : "Search Provider Settings"}
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={{
-              fontSize: 11,
-              color: colors.mutedText,
-            }}
-          >
-            {guide.cancelUrl
-              ? guide.cancelUrl
-              : `Find online cancellation for ${subscriptionName}`}
-          </Text>
-        </View>
-
-        {guide.cancelUrl ? (
-          <Button
-            variant="primary"
-            size="sm"
-            onPress={() => Linking.openURL(guide.cancelUrl!)}
-            icon={<ExternalLink size={12} color={colors.primaryForeground} />}
-          >
-            Open
-          </Button>
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            onPress={() => Linking.openURL(searchUrl)}
-            icon={<ExternalLink size={12} color={colors.text} />}
-          >
-            Search
-          </Button>
-        )}
+        <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: "500", color: colors.text, flex: 1 }}>
+          How to cancel {subscriptionName}
+        </Text>
+        <TouchableOpacity onPress={onClose} accessibilityLabel="Close dialog">
+          <X size={16} color={colors.mutedText} />
+        </TouchableOpacity>
       </View>
 
-      {/* Checklist Progress */}
-      <View style={{ gap: 6 }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <Text style={{ fontSize: 12, color: colors.mutedText }}>
-            Checklist
-          </Text>
-          <Text
-            style={{
-              fontSize: 11,
-              color: allCompleted ? colors.emerald : colors.mutedText,
-              fontVariant: ["tabular-nums"],
-            }}
-          >
-            {completedCount} / {guide.steps.length} completed (
-            {progressPercentage}%)
-          </Text>
-        </View>
-
-        <View
-          style={{
-            height: 6,
-            width: "100%",
-            borderRadius: 999,
-            backgroundColor: colors.surfaceInset,
-            overflow: "hidden",
-          }}
-        >
-          <View
-            style={{
-              height: "100%",
-              width: `${progressPercentage}%`,
-              borderRadius: 999,
-              backgroundColor: allCompleted ? colors.emerald : colors.primary,
-            }}
-          />
-        </View>
-      </View>
-
-      {/* Interactive Step List */}
-      <ScrollView
-        style={{ maxHeight: 280 }}
-        contentContainerStyle={{ gap: 8 }}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView style={{ maxHeight: 280 }} showsVerticalScrollIndicator={false}>
         {guide.steps.map((step, index) => {
           const isDone = !!checkedSteps[index]
           return (
             <TouchableOpacity
               key={index}
-              activeOpacity={0.7}
-              onPress={() => toggleStep(index)}
+              activeOpacity={0.75}
+              onPress={() => setCheckedSteps((prev) => ({ ...prev, [index]: !prev[index] }))}
               style={{
                 flexDirection: "row",
                 alignItems: "flex-start",
-                gap: 10,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.surfaceInset,
-                padding: 12,
-                opacity: isDone ? 0.7 : 1,
+                gap: 12,
+                paddingVertical: 12,
+                borderBottomWidth: 1,
+                borderBottomColor: colors.borderLight,
               }}
             >
               <View
                 style={{
-                  marginTop: 1,
-                  width: 20,
-                  height: 20,
-                  borderRadius: 6,
-                  borderWidth: 1,
-                  borderColor: isDone ? colors.emerald : colors.border,
-                  backgroundColor: isDone
-                    ? colors.emeraldBackground
-                    : colors.surface,
+                  marginTop: 2,
+                  width: 18,
+                  height: 18,
+                  borderRadius: 4,
+                  backgroundColor: isDone ? colors.signal : colors.surface,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
                 {isDone ? (
-                  <Check size={12} color={colors.emerald} />
+                  <Check size={12} color={colors.signalForeground} strokeWidth={2.5} />
                 ) : (
-                  <Text
-                    style={{
-                      fontSize: 10,
-                      fontWeight: "600",
-                      color: colors.mutedText,
-                      fontVariant: ["tabular-nums"],
-                    }}
-                  >
+                  <Text style={{ fontSize: 11, color: colors.mutedText, fontVariant: ["tabular-nums"] }}>
                     {index + 1}
                   </Text>
                 )}
               </View>
-
               <Text
                 style={{
                   flex: 1,
-                  fontSize: 12,
-                  lineHeight: 18,
-                  color: isDone ? colors.mutedText : colors.text,
-                  textDecorationLine: isDone ? "line-through" : "none",
+                  fontSize: 13,
+                  lineHeight: 19,
+                  color: isDone ? colors.subtleText : colors.text,
                 }}
               >
                 {step}
@@ -333,33 +122,29 @@ function CancellationGuideContent({
         })}
       </ScrollView>
 
-      {/* Footer */}
       <View
         style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
+          backgroundColor: colors.well,
+          borderRadius: Radii.control,
+          padding: 12,
           gap: 8,
-          paddingTop: 2,
         }}
       >
-        {completedCount > 0 ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onPress={() => setCheckedSteps({})}
-            icon={<RotateCcw size={12} color={colors.mutedText} />}
-            textStyle={{ color: colors.mutedText }}
-          >
-            Reset
-          </Button>
-        ) : (
-          <View />
-        )}
+        <Text numberOfLines={1} style={{ fontSize: 12, color: colors.mutedText }}>
+          {guide.cancelUrl || searchUrl}
+        </Text>
+        <TouchableOpacity
+          onPress={() => Linking.openURL(guide.cancelUrl || searchUrl)}
+          style={{ alignSelf: "flex-start" }}
+        >
+          <Text style={{ fontSize: 12, color: colors.signal }}>
+            {guide.cancelUrl ? "Open link" : "Search steps"}
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-        <Button variant="outline" size="sm" onPress={onClose}>
-          Done
-        </Button>
+      <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+        <Button size="sm" onPress={onClose}>Done</Button>
       </View>
     </View>
   )
@@ -372,29 +157,24 @@ export function CancellationGuideModal({
   customCancelUrl,
 }: CancellationGuideModalProps) {
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View
         style={{
           flex: 1,
-          backgroundColor: "rgba(0, 0, 0, 0.7)",
+          backgroundColor: "rgba(10,10,15,0.72)",
           justifyContent: "center",
           alignItems: "center",
           padding: 20,
         }}
       >
-        {visible && (
+        {visible ? (
           <CancellationGuideContent
             key={`${subscriptionName}-${customCancelUrl ?? ""}-${visible}`}
             subscriptionName={subscriptionName}
             customCancelUrl={customCancelUrl}
             onClose={onClose}
           />
-        )}
+        ) : null}
       </View>
     </Modal>
   )

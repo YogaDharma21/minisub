@@ -13,7 +13,7 @@ export function Skeleton({
   style,
   width,
   height,
-  borderRadius = 8,
+  borderRadius = 6,
 }: SkeletonProps) {
   const { colors } = useThemeColor()
   const [opacity] = useState(() => new Animated.Value(0.35))

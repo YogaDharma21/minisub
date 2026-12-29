@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react"
-import { useColorScheme, Appearance } from "react-native"
+import { Appearance } from "react-native"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import * as SystemUI from "expo-system-ui"
 import { Colors, ThemeColors } from "@/constants/theme"
@@ -19,52 +19,31 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
 const THEME_STORAGE_KEY = "minisub_theme_mode"
 
 export function AppThemeProvider({ children }: { children: React.ReactNode }) {
-  const systemScheme = useColorScheme()
   const [themeMode, setThemeModeState] = useState<ThemeMode>("dark")
 
   useEffect(() => {
-    async function loadTheme() {
-      try {
-        const saved = await AsyncStorage.getItem(THEME_STORAGE_KEY)
-        if (saved === "light" || saved === "dark" || saved === "system") {
-          setThemeModeState(saved)
-          Appearance.setColorScheme(saved === "system" ? null : saved)
-        }
-      } catch {
-        // ignore
-      }
-    }
-    loadTheme()
+    Appearance.setColorScheme("dark")
+    SystemUI.setBackgroundColorAsync(Colors.dark.background).catch(() => {})
   }, [])
 
   const setThemeMode = async (mode: ThemeMode) => {
-    setThemeModeState(mode)
+    setThemeModeState("dark")
     try {
-      await AsyncStorage.setItem(THEME_STORAGE_KEY, mode)
-      Appearance.setColorScheme(mode === "system" ? null : mode)
+      await AsyncStorage.setItem(THEME_STORAGE_KEY, mode === "light" ? "dark" : mode)
+      Appearance.setColorScheme("dark")
     } catch {
-      // ignore
+      // ignore storage errors
     }
   }
-
-  const effectiveScheme: "light" | "dark" =
-    themeMode === "system" ? (systemScheme === "light" ? "light" : "dark") : themeMode
-
-  const isDark = effectiveScheme === "dark"
-  const colors = isDark ? Colors.dark : Colors.light
-
-  useEffect(() => {
-    SystemUI.setBackgroundColorAsync(colors.background).catch(() => {})
-  }, [colors.background])
 
   return (
     <ThemeContext.Provider
       value={{
         themeMode,
         setThemeMode,
-        colorScheme: effectiveScheme,
-        colors,
-        isDark,
+        colorScheme: "dark",
+        colors: Colors.dark,
+        isDark: true,
       }}
     >
       {children}
@@ -74,18 +53,13 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
 
 export function useThemeColor(): ThemeContextType {
   const context = useContext(ThemeContext)
-  const systemScheme = useColorScheme()
   if (context) return context
 
-  // Fallback if rendered outside provider
-  const isDark = systemScheme !== "light"
-  const colors = isDark ? Colors.dark : Colors.light
-
   return {
-    themeMode: "system",
+    themeMode: "dark",
     setThemeMode: async () => {},
-    colorScheme: isDark ? "dark" : "light",
-    colors,
-    isDark,
+    colorScheme: "dark",
+    colors: Colors.dark,
+    isDark: true,
   }
 }

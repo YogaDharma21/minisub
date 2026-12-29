@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Linking,
   Share,
-  TextInput,
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { useLocalSearchParams, useRouter } from "expo-router"
@@ -15,35 +14,15 @@ import { useQuery, useMutation } from "convex/react"
 import { useAuth } from "@clerk/expo"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
-import * as DocumentPicker from "expo-document-picker"
-import {
-  ArrowLeft,
-  Pencil,
-  Play,
-  Pause,
-  Copy,
-  Trash2,
-  ExternalLink,
-  Users,
-  Check,
-  Sparkles,
-  Paperclip,
-  Upload,
-  DollarSign,
-  FileText,
-  MessageSquare,
-  X,
-  History,
-  TrendingUp,
-  Compass,
-} from "lucide-react-native"
-import { DynamicIcon } from "@/components/dynamic-icon"
+import { ChevronLeft, Check, X } from "lucide-react-native"
+import { format } from "date-fns"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Numeral } from "@/components/ui/surface"
 import { IconPickerModal } from "@/components/icon-picker-modal"
+import { Radii, Type } from "@/constants/theme"
 import { convertAndFormat, formatCycleLabel } from "@/lib/currency"
 import { getSymbol, currencies } from "@/constants/currencies"
-import { format, differenceInDays } from "date-fns"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert } from "@/hooks/use-alert"
@@ -54,7 +33,6 @@ import {
   type ReimbursementMember,
 } from "@/components/record-reimbursement-sheet"
 import { setSplitMemberPaid } from "@/lib/reimbursement"
-import { calculatePriceHike } from "@/lib/price-hike"
 import { CancellationGuideModal } from "@/components/cancellation-guide-modal"
 
 export default function SubscriptionDetailPage() {
@@ -70,7 +48,6 @@ export default function SubscriptionDetailPage() {
   const [recordPaymentSheetVisible, setRecordPaymentSheetVisible] = useState(false)
   const [reimbursementMember, setReimbursementMember] =
     useState<ReimbursementMember | null>(null)
-  const [uploadingReceipt, setUploadingReceipt] = useState(false)
   const [cancelUrlModalOpen, setCancelUrlModalOpen] = useState(false)
   const [tempCancelUrl, setTempCancelUrl] = useState("")
   const [savingCancelUrl, setSavingCancelUrl] = useState(false)
@@ -92,17 +69,17 @@ export default function SubscriptionDetailPage() {
     api.accounts.list,
     isSignedIn ? {} : "skip"
   )
-  const linkedAccount = useMemo(() => accounts?.find((a) => a._id === sub?.accountId), [accounts, sub?.accountId])
+  const linkedAccount = useMemo(
+    () => accounts?.find((a) => a._id === sub?.accountId),
+    [accounts, sub?.accountId]
+  )
 
   const updateMutation = useMutation(api.subscriptions.update)
   const suspendMutation = useMutation(api.subscriptions.suspend)
-  const cloneMutation = useMutation(api.subscriptions.clone)
   const removeMutation = useMutation(api.subscriptions.remove)
   const updatePaymentMutation = useMutation(api.payments.update)
   const removePaymentMutation = useMutation(api.payments.remove)
-  const generateUploadUrl = useMutation(api.subscriptions.generateUploadUrl)
 
-  // Payment History Edit/Delete State
   const [editingPayment, setEditingPayment] = useState<{
     _id: string
     name: string
@@ -115,77 +92,6 @@ export default function SubscriptionDetailPage() {
   const [editPaymentDate, setEditPaymentDate] = useState("")
   const [isUpdatingPayment, setIsUpdatingPayment] = useState(false)
 
-  const handleOpenEditPayment = (p: {
-    _id: string
-    name: string
-    amount: number
-    currency: string
-    date: string
-  }) => {
-    setEditingPayment(p)
-    setEditPaymentAmount(p.amount.toString())
-    setEditPaymentCurrency(p.currency)
-    setEditPaymentDate(p.date)
-  }
-
-  const handleSaveEditPayment = async () => {
-    if (!editingPayment) return
-    const parsedAmount = parseFloat(editPaymentAmount)
-    if (isNaN(parsedAmount) || parsedAmount < 0) {
-      showToast("Please enter a valid amount", "error")
-      return
-    }
-    if (!editPaymentDate) {
-      showToast("Please enter a valid date (YYYY-MM-DD)", "error")
-      return
-    }
-    setIsUpdatingPayment(true)
-    try {
-      await updatePaymentMutation({
-        id: editingPayment._id as Id<"payments">,
-        amount: parsedAmount,
-        currency: editPaymentCurrency,
-        date: editPaymentDate,
-      })
-      showToast("Payment record updated", "success")
-      setEditingPayment(null)
-    } catch {
-      showToast("Failed to update payment record", "error")
-    } finally {
-      setIsUpdatingPayment(false)
-    }
-  }
-
-  const handleDeletePayment = (p: {
-    _id: string
-    name: string
-    amount: number
-    currency: string
-    date: string
-  }) => {
-    showAlert({
-      title: "Delete Payment Record",
-      message: `Are you sure you want to delete this payment record of ${p.amount} ${p.currency} on ${p.date}?`,
-      icon: "warning",
-      buttons: [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await removePaymentMutation({ id: p._id as Id<"payments"> })
-              showToast("Payment record deleted", "info")
-            } catch {
-              showToast("Failed to delete payment record", "error")
-            }
-          },
-        },
-      ],
-    })
-  }
-
-  // Edit form state
   const [editName, setEditName] = useState("")
   const [editPrice, setEditPrice] = useState("")
   const [editCurrency, setEditCurrency] = useState("USD")
@@ -206,7 +112,6 @@ export default function SubscriptionDetailPage() {
   const [editSplitMembers, setEditSplitMembers] = useState<
     { name: string; shareAmount: number; isPaid?: boolean }[]
   >([])
-
 
   const startEditing = () => {
     if (!sub) return
@@ -256,9 +161,9 @@ export default function SubscriptionDetailPage() {
         splitMembers: editIsShared && editSplitMembers.length > 0 ? editSplitMembers : undefined,
       })
       setEditing(false)
-      showToast("Subscription updated successfully", "success")
+      showToast("Bill updated", "success")
     } catch {
-      showToast("Failed to update subscription", "error")
+      showToast("Failed to update bill", "error")
     }
   }
 
@@ -266,27 +171,16 @@ export default function SubscriptionDetailPage() {
     if (!id || !sub) return
     try {
       await suspendMutation({ id: id as Id<"subscriptions"> })
-      showToast(sub.isActive ? "Subscription suspended" : "Subscription resumed", "info")
+      showToast(sub.isActive ? "Bill paused" : "Bill resumed", "info")
     } catch {
-      showToast("Failed to change subscription state", "error")
-    }
-  }
-
-  const handleClone = async () => {
-    if (!id) return
-    try {
-      const newId = await cloneMutation({ id: id as Id<"subscriptions"> })
-      showToast("Subscription cloned", "success")
-      router.push(`/subscriptions/${newId}` as never)
-    } catch {
-      showToast("Failed to clone subscription", "error")
+      showToast("Failed to update bill", "error")
     }
   }
 
   const handleDelete = () => {
     showAlert({
-      title: "Delete Subscription",
-      message: `Are you sure you want to permanently remove ${sub?.name}?`,
+      title: "Delete bill",
+      message: `Remove ${sub?.name}?`,
       icon: "warning",
       buttons: [
         { text: "Cancel", style: "cancel" },
@@ -297,10 +191,10 @@ export default function SubscriptionDetailPage() {
             if (!id) return
             try {
               await removeMutation({ id: id as Id<"subscriptions"> })
-              showToast("Subscription deleted", "info")
-              router.replace("/(tabs)" as never)
+              showToast("Bill deleted", "info")
+              router.replace("/(tabs)/subscriptions" as never)
             } catch {
-              showToast("Failed to delete subscription", "error")
+              showToast("Failed to delete bill", "error")
             }
           },
         },
@@ -308,86 +202,89 @@ export default function SubscriptionDetailPage() {
     })
   }
 
-  const handleRecordPayment = () => {
-    if (!sub || !id) return
-    setRecordPaymentSheetVisible(true)
+  const handleOpenEditPayment = (p: {
+    _id: string
+    name: string
+    amount: number
+    currency: string
+    date: string
+  }) => {
+    setEditingPayment(p)
+    setEditPaymentAmount(p.amount.toString())
+    setEditPaymentCurrency(p.currency)
+    setEditPaymentDate(p.date)
   }
 
-  const handlePickReceipt = async () => {
-    if (!id) return
+  const handleSaveEditPayment = async () => {
+    if (!editingPayment) return
+    const parsedAmount = parseFloat(editPaymentAmount)
+    if (isNaN(parsedAmount) || parsedAmount < 0) {
+      showToast("Enter a valid amount", "error")
+      return
+    }
+    if (!editPaymentDate) {
+      showToast("Enter a valid date", "error")
+      return
+    }
+    setIsUpdatingPayment(true)
     try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: ["image/*", "application/pdf"],
-        copyToCacheDirectory: true,
+      await updatePaymentMutation({
+        id: editingPayment._id as Id<"payments">,
+        amount: parsedAmount,
+        currency: editPaymentCurrency,
+        date: editPaymentDate,
       })
-
-      if (result.canceled || !result.assets || result.assets.length === 0) return
-
-      const asset = result.assets[0]
-      setUploadingReceipt(true)
-
-      const postUrl = await generateUploadUrl()
-      const response = await fetch(asset.uri)
-      const blob = await response.blob()
-
-      const uploadRes = await fetch(postUrl, {
-        method: "POST",
-        headers: { "Content-Type": asset.mimeType || "application/octet-stream" },
-        body: blob,
-      })
-      const { storageId } = await uploadRes.json()
-
-      await updateMutation({
-        id: id as Id<"subscriptions">,
-        receiptStorageId: storageId,
-        receiptFileName: asset.name,
-      })
-      showToast("Receipt invoice uploaded successfully", "success")
-    } catch (e) {
-      console.error("Receipt upload error:", e)
-      showToast("Failed to attach receipt", "error")
+      showToast("Payment updated", "success")
+      setEditingPayment(null)
+    } catch {
+      showToast("Failed to update payment", "error")
     } finally {
-      setUploadingReceipt(false)
+      setIsUpdatingPayment(false)
     }
   }
 
-  const handleRemoveReceipt = async () => {
-    if (!id) return
-    try {
-      await updateMutation({
-        id: id as Id<"subscriptions">,
-        receiptStorageId: undefined,
-        receiptFileName: "",
-      })
-      showToast("Receipt invoice removed", "info")
-    } catch {
-      showToast("Failed to remove receipt", "error")
-    }
-  }
-
-  const handleUpdateCancelUrl = async (subId: string, url: string) => {
-    try {
-      await updateMutation({
-        id: subId as Id<"subscriptions">,
-        cancelUrl: url.trim() || undefined,
-      })
-      showToast("Cancellation page URL updated", "success")
-    } catch {
-      showToast("Failed to update cancellation URL", "error")
-    }
-  }
-
-  const handleOpenCancelUrlModal = () => {
-    setTempCancelUrl(sub?.cancelUrl || "")
-    setCancelUrlModalOpen(true)
+  const handleDeletePayment = (p: {
+    _id: string
+    name: string
+    amount: number
+    currency: string
+    date: string
+  }) => {
+    showAlert({
+      title: "Delete payment",
+      message: `Remove payment on ${p.date}?`,
+      icon: "warning",
+      buttons: [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await removePaymentMutation({ id: p._id as Id<"payments"> })
+              setEditingPayment(null)
+              showToast("Payment deleted", "info")
+            } catch {
+              showToast("Failed to delete payment", "error")
+            }
+          },
+        },
+      ],
+    })
   }
 
   const handleSaveCancelUrlModal = async () => {
     if (!sub || !id) return
     setSavingCancelUrl(true)
     try {
-      await handleUpdateCancelUrl(id, tempCancelUrl)
+      await updateMutation({
+        id: id as Id<"subscriptions">,
+        cancelUrl: tempCancelUrl.trim() || undefined,
+      })
+      showToast("Cancel link saved", "success")
       setCancelUrlModalOpen(false)
+    } catch {
+      showToast("Failed to save cancel link", "error")
     } finally {
       setSavingCancelUrl(false)
     }
@@ -405,9 +302,9 @@ export default function SubscriptionDetailPage() {
           id: id as Id<"subscriptions">,
           splitMembers: updated,
         })
-        showToast(`Marked ${member.name} as unpaid`, "info")
+        showToast(`Marked ${member.name} unpaid`, "info")
       } catch {
-        showToast("Failed to update member status", "error")
+        showToast("Failed to update member", "error")
       }
       return
     }
@@ -422,11 +319,11 @@ export default function SubscriptionDetailPage() {
   const handleShareSplitReminder = async (member: { name: string; shareAmount: number }) => {
     if (!sub) return
     const symbol = getSymbol(sub.currency)
-    const text = `Hey ${member.name}! Friendly reminder for your share of our ${sub.name} subscription (${symbol}${member.shareAmount} ${formatCycleLabel(sub.cycle)}). Thanks!`
+    const text = `Reminder for your share of ${sub.name}, ${symbol}${member.shareAmount} ${formatCycleLabel(sub.cycle)}.`
     try {
       await Share.share({ message: text })
-    } catch (e) {
-      console.error(e)
+    } catch {
+      showToast("Could not share reminder", "error")
     }
   }
 
@@ -436,427 +333,245 @@ export default function SubscriptionDetailPage() {
 
   if (sub === null) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background, justifyContent: "center", alignItems: "center", padding: 20 }}>
-        <Text style={{ fontSize: 16, fontWeight: "500", color: colors.text }}>Subscription not found</Text>
-        <Button onPress={() => router.back()} style={{ marginTop: 12 }}>Go Back</Button>
+      <SafeAreaView
+        style={{
+          flex: 1,
+          backgroundColor: colors.background,
+          justifyContent: "center",
+          alignItems: "center",
+          padding: 20,
+          gap: 12,
+        }}
+      >
+        <Text style={{ fontSize: 15, fontWeight: "500", color: colors.text }}>
+          Bill not found
+        </Text>
+        <Button onPress={() => router.back()}>Back to bills</Button>
       </SafeAreaView>
     )
   }
 
-  const isTrial = !!sub.isTrial
   const isShared = !!sub.isShared
-  const matchedPaymentMethod = paymentMethods?.find((pm) => pm._id === sub.paymentMethodId)
-  const { hasPriceHike, priceHikeDiff } = calculatePriceHike(sub)
+  const matchedPaymentMethod = paymentMethods?.find(
+    (pm) => pm._id === sub.paymentMethodId
+  )
+  const statusLabel = sub.isActive === false ? "Paused" : sub.isTrial ? "Trial" : "Active"
+  const cycleText = sub.cycle
+    ? sub.cycle.charAt(0).toUpperCase() + sub.cycle.slice(1)
+    : "Monthly"
+  const dateText =
+    sub.isActive === false
+      ? "Canceled"
+      : sub.isTrial && sub.trialEndDate
+      ? `Trial ends ${format(new Date(sub.trialEndDate), "MMM d, yyyy")}`
+      : `Next ${format(new Date(sub.nextBilling), "MMM d, yyyy")}`
 
-  // Trial Days Left
-  let trialDaysLeft: number | null = null
-  if (sub.isTrial && sub.trialEndDate) {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const tEnd = new Date(sub.trialEndDate)
-    tEnd.setHours(0, 0, 0, 0)
-    trialDaysLeft = Math.max(0, differenceInDays(tEnd, today))
+  const kvRowStyle = {
+    minHeight: 48,
+    paddingVertical: 10,
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    justifyContent: "space-between" as const,
+    gap: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderLight,
   }
 
-  // Yearly Total Calculation
-  const nativeYearlyCost =
-    sub.cycle === "monthly"
-      ? sub.price * 12
-      : sub.cycle === "yearly"
-      ? sub.price
-      : sub.cycle === "weekly"
-      ? sub.price * 52
-      : sub.cycle === "quarterly"
-      ? sub.price * 4
-      : sub.cycle === "none"
-      ? 0
-      : sub.price * 365
-
   return (
-    <SafeAreaView edges={["top", "bottom", "left", "right"]} style={{ flex: 1, backgroundColor: colors.background }}>
-      {/* Header Bar */}
+    <SafeAreaView
+      edges={["top", "bottom", "left", "right"]}
+      style={{ flex: 1, backgroundColor: colors.background }}
+    >
       <View
         style={{
+          height: 44,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
           paddingHorizontal: 16,
-          paddingVertical: 12,
         }}
       >
         <TouchableOpacity
+          activeOpacity={0.75}
           onPress={() => router.back()}
           style={{
-            width: 34,
-            height: 34,
-            borderRadius: 999,
-            backgroundColor: colors.surfaceInset,
-            borderWidth: 1,
-            borderColor: colors.border,
+            minHeight: 44,
+            flexDirection: "row",
             alignItems: "center",
-            justifyContent: "center",
+            gap: 4,
           }}
         >
-          <ArrowLeft size={17} color={colors.text} />
-        </TouchableOpacity>
-
-        <Text style={{ fontSize: 14, fontWeight: "500", color: colors.mutedText }}>
-          Subscription
-        </Text>
-
-        <TouchableOpacity
-          onPress={editing ? () => setEditing(false) : startEditing}
-          style={{
-            width: 34,
-            height: 34,
-            borderRadius: 999,
-            backgroundColor: colors.surfaceInset,
-            borderWidth: 1,
-            borderColor: colors.border,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Pencil size={15} color={colors.text} />
+          <ChevronLeft size={16} color={colors.mutedText} />
+          <Text style={{ fontSize: 13, color: colors.mutedText }}>Bills</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40, gap: 14 }}>
-        {/* Active Free Trial Banner */}
-        {isTrial && (
-          <View
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: 12,
+          paddingBottom: 48,
+          gap: 30,
+        }}
+      >
+        <View style={{ gap: 8 }}>
+          <Text style={{ fontSize: 20, fontWeight: "500", color: colors.text }}>
+            {sub.name}
+          </Text>
+          <Numeral
             style={{
-              backgroundColor: colors.emeraldBackground,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 16,
-              padding: 14,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
+              fontSize: 32,
+              fontWeight: "400",
+              letterSpacing: -0.8,
+              lineHeight: 36,
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
-              <Sparkles size={18} color={colors.emerald} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12, fontWeight: "500", color: colors.emerald }}>
-                  Active free trial
-                </Text>
-                <Text style={{ fontSize: 11, color: colors.emerald, opacity: 0.9, marginTop: 1 }}>
-                  {sub.trialEndDate
-                    ? `Expires on ${format(new Date(sub.trialEndDate), "MMM d, yyyy")} (${trialDaysLeft ?? 0} days left)`
-                    : "Trial subscription active"}
-                </Text>
-              </View>
-            </View>
-          </View>
-        )}
+            {convertAndFormat(sub.price, sub.currency, primaryCurrency, rates)}
+          </Numeral>
+          <Text
+            style={{
+              fontSize: 12,
+              color: colors.mutedText,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {cycleText}, {dateText}, {statusLabel}
+          </Text>
+        </View>
 
-        {/* Hero Card Header */}
         <View
           style={{
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 24,
-            padding: 18,
+            backgroundColor: colors.pigment,
+            borderRadius: Radii.card,
+            paddingHorizontal: 16,
+            paddingVertical: 14,
             flexDirection: "row",
+            flexWrap: "wrap",
             alignItems: "center",
-            gap: 14,
+            justifyContent: "space-between",
+            gap: 12,
           }}
         >
-          <TouchableOpacity
-            onPress={() => editing && setIconPickerOpen(true)}
-            disabled={!editing}
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: 16,
-              backgroundColor: colors.surfaceInset,
-              borderWidth: 1,
-              borderColor: colors.border,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+          <Button
+            size="sm"
+            onPress={() => setRecordPaymentSheetVisible(true)}
+            style={{ minHeight: 38 }}
           >
-            <DynamicIcon
-              name={editing ? editIcon || sub.icon : sub.icon}
-              size={24}
-              color={colors.text}
-            />
-          </TouchableOpacity>
+            Mark paid
+          </Button>
 
-          <View style={{ flex: 1, gap: 6 }}>
-            <Text style={{ fontSize: 18, fontWeight: "600", letterSpacing: -0.5, color: colors.text }}>
-              {sub.name}
-            </Text>
-
-            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-              {/* Category badge */}
-              <View
-                style={{
-                  backgroundColor: colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  paddingHorizontal: 8,
-                  paddingVertical: 3,
-                  borderRadius: 999,
-                }}
-              >
-                <Text style={{ fontSize: 10, fontWeight: "500", color: colors.mutedText }}>
-                  {sub.category}
-                </Text>
-              </View>
-
-              {/* Free trial badge */}
-              {sub.isTrial && (
-                <View
-                  style={{
-                    backgroundColor: colors.emeraldBackground,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                    borderRadius: 999,
-                  }}
-                >
-                  <Text style={{ fontSize: 9, fontWeight: "500", letterSpacing: 0.8, color: colors.emerald }}>
-                    FREE TRIAL
-                  </Text>
-                </View>
-              )}
-
-              {/* Split plan badge */}
-              {sub.isShared && (
-                <View
-                  style={{
-                    backgroundColor: colors.blueBackground,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                    borderRadius: 999,
-                  }}
-                >
-                  <Text style={{ fontSize: 9, fontWeight: "500", letterSpacing: 0.8, color: colors.blue }}>
-                    SPLIT {sub.totalMembers ? `(1/${sub.totalMembers})` : ""}
-                  </Text>
-                </View>
-              )}
-
-              {/* Price hike badge */}
-              {hasPriceHike && (
-                <View
-                  style={{
-                    backgroundColor: colors.amberBackground,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                    borderRadius: 999,
-                  }}
-                >
-                  <Text style={{ fontSize: 9, fontWeight: "500", letterSpacing: 0.8, color: colors.amber, fontVariant: ["tabular-nums"] }}>
-                    +{priceHikeDiff}% PRICE HIKE
-                  </Text>
-                </View>
-              )}
-
-              {/* Active / Suspended badge */}
-              <View
-                style={{
-                  backgroundColor: sub.isActive ? colors.primary : colors.destructiveBackground,
-                  borderWidth: 1,
-                  borderColor: sub.isActive ? colors.primary : colors.border,
-                  paddingHorizontal: 8,
-                  paddingVertical: 3,
-                  borderRadius: 999,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 9,
-                    fontWeight: "500",
-                    letterSpacing: 0.8,
-                    color: sub.isActive ? colors.primaryForeground : colors.negative,
-                  }}
-                >
-                  {sub.isActive ? "Active" : "Suspended"}
-                </Text>
-              </View>
-            </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 16 }}>
+            <TouchableOpacity
+              onPress={editing ? () => setEditing(false) : startEditing}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+            >
+              <Text style={{ fontSize: 12, color: colors.pigmentForeground }}>
+                {editing ? "Done" : "Edit"}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleToggleActive}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+            >
+              <Text style={{ fontSize: 12, color: colors.pigmentForeground }}>
+                {sub.isActive === false ? "Resume" : "Pause"}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setCancellationGuideOpen(true)}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+            >
+              <Text style={{ fontSize: 12, color: colors.pigmentForeground }}>
+                How to cancel
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
 
-        {/* 3 KPI Summary Cards */}
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: colors.surfaceInset,
-              borderRadius: 14,
-              paddingVertical: 14,
-              paddingHorizontal: 8,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Text
-              numberOfLines={1}
-              style={{ fontSize: 13, fontWeight: "500", color: colors.text, textAlign: "center", fontVariant: ["tabular-nums"] }}
-            >
-              {convertAndFormat(sub.price, sub.currency, primaryCurrency, rates)}
-            </Text>
-            <Text style={{ fontSize: 9, fontWeight: "500", letterSpacing: 1.1, color: colors.mutedText, textTransform: "uppercase", marginTop: 4 }}>
-              PRICE ({primaryCurrency})
-            </Text>
-          </View>
-
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: colors.surfaceInset,
-              borderRadius: 14,
-              paddingVertical: 14,
-              paddingHorizontal: 8,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Text
-              numberOfLines={1}
-              style={{ fontSize: 13, fontWeight: "500", color: colors.text, textAlign: "center", fontVariant: ["tabular-nums"] }}
-            >
-              {sub.cycle ? sub.cycle.charAt(0).toUpperCase() + sub.cycle.slice(1) : "None"}
-            </Text>
-            <Text style={{ fontSize: 9, fontWeight: "500", letterSpacing: 1.1, color: colors.mutedText, textTransform: "uppercase", marginTop: 4 }}>
-              CYCLE
-            </Text>
-          </View>
-
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: colors.surfaceInset,
-              borderRadius: 14,
-              paddingVertical: 14,
-              paddingHorizontal: 8,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Text
-              numberOfLines={1}
-              style={{ fontSize: 13, fontWeight: "500", color: colors.text, textAlign: "center", fontVariant: ["tabular-nums"] }}
-            >
-              {convertAndFormat(nativeYearlyCost, sub.currency, primaryCurrency, rates)}
-            </Text>
-            <Text style={{ fontSize: 9, fontWeight: "500", letterSpacing: 1.1, color: colors.mutedText, textTransform: "uppercase", marginTop: 4 }}>
-              YEARLY TOTAL
-            </Text>
-          </View>
-        </View>
-
-        {/* Editing Mode Form */}
         {editing ? (
           <View
             style={{
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 20,
+              backgroundColor: colors.well,
+              borderRadius: Radii.card,
               padding: 16,
               gap: 14,
             }}
           >
-            <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-              Edit Subscription
-            </Text>
-
             <Input
-              label="Service Name"
+              label="Name"
               value={editName}
               onChangeText={setEditName}
+              style={{ backgroundColor: colors.surface, borderRadius: Radii.control, paddingHorizontal: 10 }}
             />
-
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <View style={{ flex: 1.5 }}>
-                <Input
-                  label="Price"
-                  value={editPrice}
-                  onChangeText={setEditPrice}
-                  keyboardType="numeric"
-                />
-              </View>
-              <View style={{ flex: 1, gap: 6 }}>
-                <Text style={{ fontSize: 11, fontWeight: "500", color: colors.mutedText, textTransform: "uppercase" }}>
-                  Currency
-                </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 4 }}>
-                  {currencies.map((c) => c.value).map((curr) => (
-                    <TouchableOpacity
-                      key={curr}
-                      onPress={() => setEditCurrency(curr)}
-                      style={{
-                        paddingHorizontal: 12,
-                        paddingVertical: 8,
-                        borderRadius: 8,
-                        backgroundColor: editCurrency === curr ? colors.primary : colors.surface,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: "500",
-                          color: editCurrency === curr ? colors.primaryForeground : colors.mutedText,
-                        }}
-                      >
-                        {curr}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            </View>
-
             <Input
-              label="Account / Email"
-              placeholder="e.g. user@gmail.com"
-              value={editAccount}
-              onChangeText={setEditAccount}
+              label="Amount"
+              value={editPrice}
+              onChangeText={setEditPrice}
+              keyboardType="numeric"
+              style={Type.numeral}
             />
-
-            <Input
-              label="Direct Cancellation Link"
-              placeholder="https://service.com/account"
-              value={editCancelUrl}
-              onChangeText={setEditCancelUrl}
-            />
-
-            {/* Financial Account Selector */}
-            {accounts && accounts.length > 0 && (
-              <View style={{ gap: 6 }}>
-                <Text style={{ fontSize: 11, fontWeight: "500", color: colors.mutedText, textTransform: "uppercase" }}>
-                  Financial Account
-                </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 6 }}>
+            <View style={{ gap: 6 }}>
+              <Text style={[Type.label, { color: colors.mutedText }]}>Currency</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 8 }}
+              >
+                {currencies.map((c) => (
                   <TouchableOpacity
-                    onPress={() => setEditAccountId("")}
+                    key={c.value}
+                    onPress={() => setEditCurrency(c.value)}
                     style={{
+                      minHeight: 34,
+                      justifyContent: "center",
                       paddingHorizontal: 12,
-                      paddingVertical: 8,
-                      borderRadius: 8,
-                      backgroundColor: !editAccountId ? colors.primary : colors.surface,
+                      borderRadius: Radii.control,
+                      backgroundColor: editCurrency === c.value ? colors.surfaceHover : colors.surface,
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 11,
-                        fontWeight: "500",
-                        color: !editAccountId ? colors.primaryForeground : colors.mutedText,
+                        fontSize: 12,
+                        fontWeight: editCurrency === c.value ? "500" : "400",
+                        color: editCurrency === c.value ? colors.text : colors.mutedText,
                       }}
                     >
+                      {c.value}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+            <Input
+              label="Account or email"
+              value={editAccount}
+              onChangeText={setEditAccount}
+            />
+            <Input
+              label="Cancel link"
+              value={editCancelUrl}
+              onChangeText={setEditCancelUrl}
+              autoCapitalize="none"
+            />
+            {accounts && accounts.length > 0 ? (
+              <View style={{ gap: 6 }}>
+                <Text style={[Type.label, { color: colors.mutedText }]}>Financial account</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8 }}
+                >
+                  <TouchableOpacity
+                    onPress={() => setEditAccountId("")}
+                    style={{
+                      minHeight: 34,
+                      justifyContent: "center",
+                      paddingHorizontal: 12,
+                      borderRadius: Radii.control,
+                      backgroundColor: !editAccountId ? colors.surfaceHover : colors.surface,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, color: !editAccountId ? colors.text : colors.mutedText }}>
                       None
                     </Text>
                   </TouchableOpacity>
@@ -865,625 +580,247 @@ export default function SubscriptionDetailPage() {
                       key={a._id}
                       onPress={() => setEditAccountId(a._id)}
                       style={{
+                        minHeight: 34,
+                        justifyContent: "center",
                         paddingHorizontal: 12,
-                        paddingVertical: 8,
-                        borderRadius: 8,
-                        backgroundColor: editAccountId === a._id ? colors.primary : colors.surface,
+                        borderRadius: Radii.control,
+                        backgroundColor: editAccountId === a._id ? colors.surfaceHover : colors.surface,
                       }}
                     >
                       <Text
                         style={{
-                          fontSize: 11,
-                          fontWeight: "500",
-                          color: editAccountId === a._id ? colors.primaryForeground : colors.text,
+                          fontSize: 12,
+                          color: editAccountId === a._id ? colors.text : colors.mutedText,
                         }}
                       >
-                        {a.name} ({a.currency} {a.balance.toLocaleString()})
+                        {a.name}
                       </Text>
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
               </View>
-            )}
-
-            <Button onPress={saveEdit} style={{ marginTop: 6 }}>
-              Save Changes
-            </Button>
+            ) : null}
+            <Button onPress={saveEdit}>Save changes</Button>
           </View>
-        ) : (
-          <>
-            {/* SUBSCRIPTION INFORMATION Section Card */}
-            <View
-              style={{
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 20,
-                padding: 16,
-                gap: 12,
-              }}
-            >
-              <Text style={{ fontSize: 11, fontWeight: "500", color: colors.mutedText, textTransform: "uppercase", letterSpacing: 0.8 }}>
-                SUBSCRIPTION INFORMATION
-              </Text>
+        ) : null}
 
-              <View style={{ gap: 10 }}>
-                {/* Original Price */}
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 }}>
-                  <Text style={{ fontSize: 13, color: colors.mutedText }}>
-                    Original Price
+        <View>
+          <View style={kvRowStyle}>
+            <Text style={{ fontSize: 13, color: colors.mutedText }}>Account</Text>
+            <Text style={{ fontSize: 13, color: colors.text }}>
+              {linkedAccount ? linkedAccount.name : sub.account || "None"}
+            </Text>
+          </View>
+          <View style={kvRowStyle}>
+            <Text style={{ fontSize: 13, color: colors.mutedText }}>Card</Text>
+            <Text style={{ fontSize: 13, color: colors.text }}>
+              {matchedPaymentMethod
+                ? `${matchedPaymentMethod.name}${matchedPaymentMethod.last4 ? ` ${matchedPaymentMethod.last4}` : ""}`
+                : "None"}
+            </Text>
+          </View>
+          <View style={kvRowStyle}>
+            <Text style={{ fontSize: 13, color: colors.mutedText }}>Category</Text>
+            <Text style={{ fontSize: 13, color: colors.text, textTransform: "capitalize" }}>
+              {sub.category}
+            </Text>
+          </View>
+          <View style={kvRowStyle}>
+            <Text style={{ fontSize: 13, color: colors.mutedText }}>Original price</Text>
+            <Numeral style={{ fontSize: 13 }}>
+              {getSymbol(sub.currency)}{sub.price} {sub.currency}
+            </Numeral>
+          </View>
+          <View style={kvRowStyle}>
+            <Text style={{ fontSize: 13, color: colors.mutedText }}>Cancel link</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 1 }}>
+              {sub.cancelUrl ? (
+                <TouchableOpacity
+                  onPress={() => Linking.openURL(sub.cancelUrl!)}
+                  style={{ flexShrink: 1 }}
+                >
+                  <Text numberOfLines={1} style={{ fontSize: 12, color: colors.signal }}>
+                    Open link
                   </Text>
-                  <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>
-                    {getSymbol(sub.currency)}{sub.price} ({sub.currency})
-                  </Text>
-                </View>
-                <View style={{ height: 1, backgroundColor: colors.border }} />
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity
+                onPress={() => {
+                  setTempCancelUrl(sub.cancelUrl || "")
+                  setCancelUrlModalOpen(true)
+                }}
+              >
+                <Text style={{ fontSize: 12, color: colors.mutedText }}>
+                  {sub.cancelUrl ? "Change" : "Add link"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
 
-                {/* Financial Account */}
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 }}>
-                  <Text style={{ fontSize: 13, color: colors.mutedText }}>
-                    Financial Account
+        {isShared && sub.splitMembers && sub.splitMembers.length > 0 ? (
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontSize: 12, fontWeight: "500", color: colors.mutedText, paddingBottom: 6 }}>
+              Shared with
+            </Text>
+            {sub.splitMembers.map((member, idx) => (
+              <View
+                key={`${member.name}-${idx}`}
+                style={{
+                  minHeight: 50,
+                  paddingVertical: 10,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  borderBottomWidth: 1,
+                  borderBottomColor: colors.borderLight,
+                }}
+              >
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => handleToggleMemberPaid(idx)}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}
+                >
+                  <View
+                    style={{
+                      width: 18,
+                      height: 18,
+                      borderRadius: 4,
+                      backgroundColor: member.isPaid ? colors.signal : colors.surface,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {member.isPaid ? (
+                      <Check size={12} color={colors.signalForeground} strokeWidth={2.5} />
+                    ) : null}
+                  </View>
+                  <Text style={{ fontSize: 14, color: colors.text }}>
+                    {member.name}
                   </Text>
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: linkedAccount ? colors.text : colors.mutedText }}>
-                    {linkedAccount ? `${linkedAccount.name} (${linkedAccount.currency} ${linkedAccount.balance.toLocaleString()})` : "None linked"}
-                  </Text>
-                </View>
-                <View style={{ height: 1, backgroundColor: colors.border }} />
+                </TouchableOpacity>
 
-                {/* Payment Method */}
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 }}>
-                  <Text style={{ fontSize: 13, color: colors.mutedText }}>
-                    Payment Method
-                  </Text>
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: matchedPaymentMethod ? colors.text : colors.mutedText }}>
-                    {matchedPaymentMethod ? matchedPaymentMethod.name : "None linked"}
-                  </Text>
-                </View>
-                <View style={{ height: 1, backgroundColor: colors.border }} />
-
-                {/* Next Billing */}
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 }}>
-                  <Text style={{ fontSize: 13, color: colors.mutedText }}>
-                    Next Billing
-                  </Text>
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text }}>
-                    {format(new Date(sub.nextBilling), "MMMM d, yyyy")}
-                  </Text>
-                </View>
-                <View style={{ height: 1, backgroundColor: colors.border }} />
-
-                {/* Account / Email */}
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 }}>
-                  <Text style={{ fontSize: 13, color: colors.mutedText }}>
-                    Account / Email
-                  </Text>
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text }}>
-                    {sub.account || "Not specified"}
-                  </Text>
-                </View>
-                <View style={{ height: 1, backgroundColor: colors.border }} />
-
-                {/* Direct Cancel Page */}
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 }}>
-                  <Text style={{ fontSize: 13, color: colors.mutedText }}>
-                    Direct Cancel Page
-                  </Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    {sub.cancelUrl ? (
-                      <TouchableOpacity
-                        onPress={() => Linking.openURL(sub.cancelUrl!)}
-                        style={{ flexDirection: "row", alignItems: "center", gap: 4, maxWidth: 140 }}
-                      >
-                        <ExternalLink size={12} color={colors.blue} />
-                        <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: colors.blue }}>
-                          Cancellation Page
-                        </Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <Text style={{ fontSize: 12, fontWeight: "600", color: colors.mutedText }}>
-                        Standard Search
-                      </Text>
-                    )}
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <Numeral
+                    style={{
+                      fontSize: 12,
+                      color: member.isPaid ? colors.subtleText : colors.text,
+                    }}
+                  >
+                    {getSymbol(sub.currency)}{member.shareAmount} {member.isPaid ? "Paid" : "Open"}
+                  </Numeral>
+                  {!member.isPaid ? (
                     <TouchableOpacity
-                      onPress={handleOpenCancelUrlModal}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 3,
-                        paddingHorizontal: 8,
-                        paddingVertical: 4,
-                        backgroundColor: colors.surfaceInset,
-                        borderRadius: 6,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                      }}
+                      onPress={() => handleShareSplitReminder(member)}
+                      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                     >
-                      <Pencil size={11} color={colors.primary} />
-                      <Text style={{ fontSize: 11, fontWeight: "600", color: colors.text }}>
-                        {sub.cancelUrl ? "Change" : "Set URL"}
+                      <Text style={{ fontSize: 12, color: colors.mutedText }}>
+                        Remind
                       </Text>
                     </TouchableOpacity>
-                  </View>
-                </View>
-                <View style={{ height: 1, backgroundColor: colors.border }} />
-
-                {/* Cancellation Guide */}
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 }}>
-                  <Text style={{ fontSize: 13, color: colors.mutedText }}>
-                    Cancellation Guide
-                  </Text>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onPress={() => setCancellationGuideOpen(true)}
-                    icon={<Compass size={13} color={colors.text} />}
-                  >
-                    How to Cancel
-                  </Button>
+                  ) : null}
                 </View>
               </View>
-            </View>
+            ))}
+          </View>
+        ) : null}
 
-            {/* SplitKeep Section (if shared) */}
-            {isShared && sub.splitMembers && sub.splitMembers.length > 0 && (
-              <View
-                style={{
-                  backgroundColor: "rgba(59, 130, 246, 0.06)",
-                  borderWidth: 1,
-                  borderColor: "rgba(59, 130, 246, 0.2)",
-                  borderRadius: 20,
-                  padding: 16,
-                  gap: 12,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <Users size={16} color={colors.blue} />
-                    <Text style={{ fontSize: 12, fontWeight: "500", color: colors.blue, textTransform: "uppercase" }}>
-                      SplitKeep Tracker
-                    </Text>
-                  </View>
-                  <Text style={{ fontSize: 11, color: colors.mutedText }}>
-                    Total: {getSymbol(sub.currency)}{sub.totalPlanPrice || sub.price * (sub.totalMembers || 1)}
-                  </Text>
-                </View>
-
-                <View style={{ gap: 8 }}>
-                  {sub.splitMembers.map((member, idx) => (
-                    <View
-                      key={idx}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        backgroundColor: colors.surfaceInset,
-                        borderRadius: 10,
-                        padding: 10,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                      }}
-                    >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                        <TouchableOpacity
-                          onPress={() => handleToggleMemberPaid(idx)}
-                          style={{
-                            width: 22,
-                            height: 22,
-                            borderRadius: 6,
-                            backgroundColor: member.isPaid ? colors.emerald : "transparent",
-                            borderWidth: 1,
-                            borderColor: member.isPaid ? colors.emerald : colors.border,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          {member.isPaid && <Check size={14} color="#ffffff" />}
-                        </TouchableOpacity>
-                        <View>
-                          <Text
-                            style={{
-                              fontSize: 13,
-                              fontWeight: "600",
-                              color: colors.text,
-                              textDecorationLine: member.isPaid ? "line-through" : "none",
-                              opacity: member.isPaid ? 0.6 : 1,
-                            }}
-                          >
-                            {member.name}
-                          </Text>
-                          <Text style={{ fontSize: 10, color: colors.mutedText }}>
-                            {getSymbol(sub.currency)}{member.shareAmount} · {member.isPaid ? "Paid this month" : "Pending transfer"}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <TouchableOpacity
-                        onPress={() => handleShareSplitReminder(member)}
-                        style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 4 }}
-                      >
-                        <MessageSquare size={12} color={colors.blue} />
-                        <Text style={{ fontSize: 11, fontWeight: "600", color: colors.blue }}>
-                          Reminder
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            )}
-
-            {/* PRICE HISTORY & INFLATION LOG Section Card */}
-            {sub.priceHistory && sub.priceHistory.length > 0 && (
-              <View
-                style={{
-                  backgroundColor: colors.card,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 20,
-                  padding: 16,
-                  gap: 12,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
-                    <TrendingUp size={14} color={colors.text} />
-                    <Text style={{ fontSize: 11, fontWeight: "500", color: colors.text, textTransform: "uppercase", letterSpacing: 0.8 }}>
-                      PRICE HISTORY & INFLATION LOG
-                    </Text>
-                  </View>
-                  {hasPriceHike && (
-                    <Text style={{ fontSize: 11, fontWeight: "500", color: colors.amber, fontVariant: ["tabular-nums"] }}>
-                      +{priceHikeDiff}% overall increase
-                    </Text>
-                  )}
-                </View>
-
-                <View style={{ gap: 8 }}>
-                  {sub.priceHistory.map((ph, idx) => (
-                    <View
-                      key={`${ph.changedAt}-${idx}`}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        paddingVertical: 6,
-                        borderBottomWidth: idx === sub.priceHistory!.length - 1 ? 0 : 1,
-                        borderBottomColor: colors.border,
-                      }}
-                    >
-                      <Text style={{ fontSize: 12, color: colors.mutedText, fontVariant: ["tabular-nums"] }}>
-                        {format(new Date(ph.changedAt), "MMM d, yyyy")}
-                      </Text>
-                      <Text style={{ fontSize: 12, fontWeight: "600", color: colors.text, fontVariant: ["tabular-nums"] }}>
-                        {getSymbol(ph.currency)}{ph.price} ({ph.currency})
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            )}
-
-            {/* INVOICE & WARRANTY RECEIPT Section Card */}
-            <View
-              style={{
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 20,
-                padding: 16,
-                gap: 10,
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Paperclip size={14} color={colors.text} />
-                  <Text style={{ fontSize: 11, fontWeight: "500", color: colors.text, textTransform: "uppercase", letterSpacing: 0.8 }}>
-                    INVOICE & WARRANTY RECEIPT
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  onPress={handlePickReceipt}
-                  disabled={uploadingReceipt}
-                  activeOpacity={0.7}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 4,
-                    backgroundColor: colors.surfaceInset,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    paddingHorizontal: 8,
-                    paddingVertical: 4,
-                    borderRadius: 6,
-                  }}
-                >
-                  <Upload size={11} color={colors.text} />
-                  <Text style={{ fontSize: 11, fontWeight: "600", color: colors.text }}>
-                    {uploadingReceipt ? "Uploading..." : sub.receiptStorageId ? "Replace File" : "Attach File"}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {sub.receiptUrl ? (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    backgroundColor: colors.surfaceInset,
-                    borderRadius: 10,
-                    padding: 10,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                  }}
-                >
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
-                    <FileText size={18} color={colors.primary} />
-                    <View style={{ flex: 1 }}>
-                      <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: colors.text }}>
-                        {sub.receiptFileName || "Attached Invoice"}
-                      </Text>
-                      <TouchableOpacity onPress={() => Linking.openURL(sub.receiptUrl!)}>
-                        <Text style={{ fontSize: 11, color: colors.blue }}>
-                          View / Download Document
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                  <TouchableOpacity onPress={handleRemoveReceipt} style={{ padding: 4 }}>
-                    <Trash2 size={14} color={colors.destructive} />
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <Text style={{ fontSize: 11, color: colors.mutedText, lineHeight: 16 }}>
-                  No invoice attached yet. Upload a PDF or image receipt to keep tax and warranty records safe.
-                </Text>
-              )}
-            </View>
-
-            {/* Payment History Log */}
-            <View
-              style={{
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 20,
-                padding: 16,
-                gap: 12,
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <History size={14} color={colors.text} />
-                  <Text style={{ fontSize: 11, fontWeight: "500", color: colors.text, textTransform: "uppercase", letterSpacing: 0.8 }}>
-                    PAYMENT HISTORY & BILLING LOGS
-                  </Text>
-                </View>
-                <Text style={{ fontSize: 11, color: colors.mutedText, fontWeight: "600" }}>
-                  {subPayments?.length || 0} {subPayments?.length === 1 ? "record" : "records"}
-                </Text>
-              </View>
-
-              {subPayments && subPayments.length > 0 ? (
-                <View style={{ gap: 8 }}>
-                  {subPayments.map((p) => {
-                    const paymentDate = new Date(p.date)
-                    return (
-                      <View
-                        key={p._id}
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          backgroundColor: colors.surfaceInset,
-                          borderRadius: 10,
-                          padding: 10,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          gap: 10,
-                        }}
-                      >
-                        <View
-                          style={{
-                            width: 32,
-                            height: 32,
-                            borderRadius: 8,
-                            backgroundColor: colors.surfaceInset,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text }}>
-                            {p.name.charAt(0).toUpperCase()}
-                          </Text>
-                        </View>
-
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 12, fontWeight: "500", color: colors.text }}>
-                            {format(paymentDate, "MMM d, yyyy")}
-                          </Text>
-                          <Text style={{ fontSize: 10, color: colors.mutedText }}>
-                            {getSymbol(p.currency)}{p.amount} ({p.currency})
-                          </Text>
-                        </View>
-
-                        <View style={{ alignItems: "flex-end", gap: 3 }}>
-                          <Text style={{ fontSize: 12, fontWeight: "500", color: colors.destructive }}>
-                            -{convertAndFormat(p.amount, p.currency, primaryCurrency, rates)}
-                          </Text>
-                          <View style={{ flexDirection: "row", gap: 6, marginTop: 2 }}>
-                            <TouchableOpacity
-                              onPress={() => handleOpenEditPayment(p)}
-                              style={{
-                                padding: 4,
-                                borderRadius: 6,
-                                backgroundColor: colors.card,
-                              }}
-                            >
-                              <Pencil size={12} color={colors.text} />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              onPress={() => handleDeletePayment(p)}
-                              style={{
-                                padding: 4,
-                                borderRadius: 6,
-                                backgroundColor: colors.card,
-                              }}
-                            >
-                              <Trash2 size={12} color={colors.destructive} />
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      </View>
-                    )
-                  })}
-                </View>
-              ) : (
-                <Text style={{ fontSize: 11, color: colors.mutedText, lineHeight: 16 }}>
-                  No payments logged yet. Use &ldquo;Record Payment&rdquo; below to log each billing transaction.
-                </Text>
-              )}
-            </View>
-
-            {/* Action Buttons */}
-            <View style={{ gap: 10, paddingTop: 4 }}>
-              {/* Suspend & Clone Row */}
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                <TouchableOpacity
-                  onPress={handleToggleActive}
-                  activeOpacity={0.7}
-                  style={{
-                    flex: 1,
-                    height: 44,
-                    backgroundColor: colors.surfaceInset,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 12,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 6,
-                  }}
-                >
-                  {sub.isActive ? (
-                    <>
-                      <Pause size={15} color={colors.text} />
-                      <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>Suspend</Text>
-                    </>
-                  ) : (
-                    <>
-                      <Play size={15} color={colors.text} />
-                      <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>Resume</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={handleClone}
-                  activeOpacity={0.7}
-                  style={{
-                    flex: 1,
-                    height: 44,
-                    backgroundColor: colors.surfaceInset,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 12,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 6,
-                  }}
-                >
-                  <Copy size={15} color={colors.text} />
-                  <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>Clone</Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Record Payment Button */}
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontSize: 12, fontWeight: "500", color: colors.mutedText, paddingBottom: 6 }}>
+            History
+          </Text>
+          {subPayments && subPayments.length > 0 ? (
+            subPayments.map((p) => (
               <TouchableOpacity
-                onPress={handleRecordPayment}
-                activeOpacity={0.7}
-                style={{
-                  height: 44,
-                  backgroundColor: colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 12,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
-                }}
+                key={p._id}
+                activeOpacity={0.75}
+                onPress={() => handleOpenEditPayment(p)}
+                style={kvRowStyle}
               >
-                <DollarSign size={15} color={colors.text} />
-                <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>
-                  Record Payment
+                <Text
+                  style={{
+                    fontSize: 13,
+                    color: colors.mutedText,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {p.date}
                 </Text>
+                <Numeral style={{ fontSize: 13 }}>
+                  {convertAndFormat(p.amount, p.currency, primaryCurrency, rates)}
+                </Numeral>
               </TouchableOpacity>
+            ))
+          ) : (
+            <Text style={{ fontSize: 13, color: colors.mutedText, paddingVertical: 10 }}>
+              No payments recorded
+            </Text>
+          )}
+        </View>
 
-              {/* Delete Subscription Button */}
-              <TouchableOpacity
-                onPress={handleDelete}
-                activeOpacity={0.7}
-                style={{
-                  height: 44,
-                  backgroundColor: "rgba(239, 68, 68, 0.12)",
-                  borderWidth: 1,
-                  borderColor: "rgba(239, 68, 68, 0.3)",
-                  borderRadius: 12,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
-                }}
-              >
-                <Trash2 size={15} color={colors.destructive} />
-                <Text style={{ fontSize: 13, fontWeight: "500", color: colors.destructive }}>
-                  Delete Subscription
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </>
-        )}
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={handleDelete}
+          style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
+        >
+          <Text style={{ fontSize: 13, color: colors.negative }}>
+            Delete bill
+          </Text>
+        </TouchableOpacity>
       </ScrollView>
 
-      {/* Change Cancel URL Modal */}
       <Modal
         visible={cancelUrlModalOpen}
         transparent
         animationType="fade"
         onRequestClose={() => setCancelUrlModalOpen(false)}
       >
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: 20 }}>
-          <View style={{ backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.border, padding: 18, width: "100%", maxWidth: 360, gap: 12 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text style={{ fontSize: 16, fontWeight: "500", color: colors.text }}>
-                Change Cancellation Page
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(10,10,15,0.72)",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: 20,
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: colors.card,
+              borderRadius: Radii.overlay,
+              borderWidth: 1,
+              borderColor: colors.border,
+              padding: 20,
+              width: "100%",
+              maxWidth: 360,
+              gap: 14,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <Text style={{ fontSize: 15, fontWeight: "500", color: colors.text }}>
+                Cancel link
               </Text>
               <TouchableOpacity onPress={() => setCancelUrlModalOpen(false)}>
-                <X size={18} color={colors.mutedText} />
+                <X size={16} color={colors.mutedText} />
               </TouchableOpacity>
             </View>
-            <Text style={{ fontSize: 12, color: colors.mutedText, lineHeight: 16 }}>
-              Provide the direct account cancellation or subscription management URL for {sub?.name}.
-            </Text>
             <Input
-              placeholder="https://service.com/account/cancel"
+              placeholder="https://service.com/account"
               value={tempCancelUrl}
               onChangeText={setTempCancelUrl}
               autoCapitalize="none"
               keyboardType="url"
               autoFocus
             />
-            <Text style={{ fontSize: 11, color: colors.mutedText }}>
-              Leave empty to use the standard search guide.
-            </Text>
-            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
-              <Button
-                variant="ghost"
-                size="sm"
-                onPress={() => setCancelUrlModalOpen(false)}
-              >
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 10 }}>
+              <Button variant="ghost" size="sm" onPress={() => setCancelUrlModalOpen(false)}>
                 Cancel
               </Button>
               <Button
@@ -1491,27 +828,26 @@ export default function SubscriptionDetailPage() {
                 onPress={handleSaveCancelUrlModal}
                 disabled={savingCancelUrl}
               >
-                {savingCancelUrl ? "Saving..." : "Save URL"}
+                {savingCancelUrl ? "Saving" : "Save"}
               </Button>
             </View>
           </View>
         </View>
       </Modal>
 
-      {/* Edit Payment Modal */}
       <Modal
         visible={!!editingPayment}
-        transparent={true}
+        transparent
         animationType="fade"
         onRequestClose={() => setEditingPayment(null)}
       >
         <View
           style={{
             flex: 1,
-            backgroundColor: "rgba(0, 0, 0, 0.7)",
+            backgroundColor: "rgba(10,10,15,0.72)",
             justifyContent: "center",
             alignItems: "center",
-            paddingHorizontal: 20,
+            padding: 20,
           }}
         >
           <View
@@ -1519,170 +855,103 @@ export default function SubscriptionDetailPage() {
               width: "100%",
               maxWidth: 360,
               backgroundColor: colors.card,
-              borderRadius: 20,
+              borderRadius: Radii.overlay,
               borderWidth: 1,
               borderColor: colors.border,
               padding: 20,
-              shadowColor: "#000",
-              shadowOffset: { width: 0, height: 10 },
-              shadowOpacity: 0.35,
-              shadowRadius: 20,
-              elevation: 12,
+              gap: 14,
             }}
           >
-            {/* Header */}
             <View
               style={{
                 flexDirection: "row",
                 justifyContent: "space-between",
                 alignItems: "center",
-                marginBottom: 16,
               }}
             >
-              <Text style={{ fontSize: 16, fontWeight: "600", color: colors.text }}>
-                Edit Payment Record
+              <Text style={{ fontSize: 15, fontWeight: "500", color: colors.text }}>
+                Edit payment
               </Text>
-              <TouchableOpacity
-                onPress={() => setEditingPayment(null)}
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 20,
-                  backgroundColor: colors.surfaceInset,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
+              <TouchableOpacity onPress={() => setEditingPayment(null)}>
                 <X size={16} color={colors.mutedText} />
               </TouchableOpacity>
             </View>
 
-            {/* Amount input */}
-            <View style={{ marginBottom: 12 }}>
-              <Text style={{ fontSize: 12, fontWeight: "600", color: colors.mutedText, marginBottom: 6 }}>
-                Amount
-              </Text>
-              <TextInput
-                value={editPaymentAmount}
-                onChangeText={setEditPaymentAmount}
-                keyboardType="numeric"
-                style={{
-                  backgroundColor: colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 10,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  fontSize: 14,
-                  color: colors.text,
-                }}
-                placeholder="0.00"
-                placeholderTextColor={colors.mutedText}
-              />
-            </View>
+            <Input
+              label="Amount"
+              value={editPaymentAmount}
+              onChangeText={setEditPaymentAmount}
+              keyboardType="numeric"
+              style={Type.numeral}
+            />
 
-            {/* Currency selector chips */}
-            <View style={{ marginBottom: 12 }}>
-              <Text style={{ fontSize: 12, fontWeight: "600", color: colors.mutedText, marginBottom: 6 }}>
-                Currency
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: "row" }}>
+            <View style={{ gap: 6 }}>
+              <Text style={[Type.label, { color: colors.mutedText }]}>Currency</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {currencies.slice(0, 10).map((c) => (
                   <TouchableOpacity
                     key={c.value}
                     onPress={() => setEditPaymentCurrency(c.value)}
                     style={{
+                      minHeight: 34,
+                      justifyContent: "center",
                       paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: 8,
-                      backgroundColor: editPaymentCurrency === c.value ? colors.primary : colors.surface,
-                      marginRight: 6,
-                      borderWidth: 1,
-                      borderColor: editPaymentCurrency === c.value ? colors.primary : colors.border,
+                      borderRadius: Radii.control,
+                      backgroundColor: editPaymentCurrency === c.value ? colors.surfaceHover : colors.well,
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 11,
-                        fontWeight: "500",
-                        color: editPaymentCurrency === c.value ? colors.primaryForeground : colors.text,
+                        fontSize: 12,
+                        color: editPaymentCurrency === c.value ? colors.text : colors.mutedText,
                       }}
                     >
-                      {c.label}
+                      {c.value}
                     </Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
             </View>
 
-            {/* Date input */}
-            <View style={{ marginBottom: 20 }}>
-              <Text style={{ fontSize: 12, fontWeight: "600", color: colors.mutedText, marginBottom: 6 }}>
-                Payment Date (YYYY-MM-DD)
-              </Text>
-              <TextInput
-                value={editPaymentDate}
-                onChangeText={setEditPaymentDate}
-                style={{
-                  backgroundColor: colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 10,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  fontSize: 14,
-                  color: colors.text,
-                }}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.mutedText}
-              />
-            </View>
+            <Input
+              label="Date"
+              value={editPaymentDate}
+              onChangeText={setEditPaymentDate}
+              placeholder="YYYY-MM-DD"
+              style={Type.numeral}
+            />
 
-            {/* Action Buttons */}
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <TouchableOpacity
-                onPress={() => setEditingPayment(null)}
-                style={{
-                  flex: 1,
-                  paddingVertical: 12,
-                  borderRadius: 12,
-                  backgroundColor: colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingTop: 4,
+              }}
+            >
+              {editingPayment ? (
+                <TouchableOpacity onPress={() => handleDeletePayment(editingPayment)}>
+                  <Text style={{ fontSize: 12, color: colors.negative }}>Delete</Text>
+                </TouchableOpacity>
+              ) : (
+                <View />
+              )}
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <Button variant="ghost" size="sm" onPress={() => setEditingPayment(null)}>
                   Cancel
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={handleSaveEditPayment}
-                disabled={isUpdatingPayment}
-                style={{
-                  flex: 1,
-                  paddingVertical: 12,
-                  borderRadius: 12,
-                  backgroundColor: colors.primary,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={{ fontSize: 13, fontWeight: "500", color: colors.primaryForeground }}>
-                  {isUpdatingPayment ? "Saving..." : "Save Changes"}
-                </Text>
-              </TouchableOpacity>
+                </Button>
+                <Button size="sm" onPress={handleSaveEditPayment} disabled={isUpdatingPayment}>
+                  {isUpdatingPayment ? "Saving" : "Save"}
+                </Button>
+              </View>
             </View>
           </View>
         </View>
       </Modal>
 
-      {/* Icon Picker Modal for editing */}
       <IconPickerModal
         visible={iconPickerOpen}
-        selected={editIcon || sub?.icon || null}
+        selected={editIcon || sub.icon || null}
         onClose={() => setIconPickerOpen(false)}
         onSelect={(iconName) => setEditIcon(iconName)}
       />
@@ -1690,21 +959,17 @@ export default function SubscriptionDetailPage() {
       <RecordPaymentSheet
         visible={recordPaymentSheetVisible}
         onClose={() => setRecordPaymentSheetVisible(false)}
-        subscription={
-          sub
-            ? {
-                _id: sub._id,
-                name: sub.name,
-                price: sub.price,
-                currency: sub.currency,
-                accountId: sub.accountId,
-                cycle: sub.cycle,
-                icon: sub.icon,
-                color: sub.color,
-                nextBilling: sub.nextBilling,
-              }
-            : null
-        }
+        subscription={{
+          _id: sub._id,
+          name: sub.name,
+          price: sub.price,
+          currency: sub.currency,
+          accountId: sub.accountId,
+          cycle: sub.cycle,
+          icon: sub.icon,
+          color: sub.color,
+          nextBilling: sub.nextBilling,
+        }}
         rates={rates}
       />
 
@@ -1712,19 +977,15 @@ export default function SubscriptionDetailPage() {
         visible={Boolean(reimbursementMember)}
         onClose={() => setReimbursementMember(null)}
         member={reimbursementMember}
-        subscription={
-          sub
-            ? {
-                _id: sub._id,
-                name: sub.name,
-                currency: sub.currency,
-                icon: sub.icon,
-                color: sub.color,
-                accountId: sub.accountId,
-                splitMembers: sub.splitMembers,
-              }
-            : null
-        }
+        subscription={{
+          _id: sub._id,
+          name: sub.name,
+          currency: sub.currency,
+          icon: sub.icon,
+          color: sub.color,
+          accountId: sub.accountId,
+          splitMembers: sub.splitMembers,
+        }}
         rates={rates}
       />
 

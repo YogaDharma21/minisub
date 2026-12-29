@@ -4,15 +4,15 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  TextInput,
   Modal,
 } from "react-native"
 import { useMutation, useQuery } from "convex/react"
 import { useAuth } from "@clerk/expo"
 import { api } from "@/convex/_generated/api"
 import { X } from "lucide-react-native"
-import { DynamicIcon } from "@/components/dynamic-icon"
+import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Radii, Type } from "@/constants/theme"
 import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert } from "@/hooks/use-alert"
 import {
@@ -56,7 +56,7 @@ export function AddTransactionSheet({
   const categoryOptions = type === "income" ? incomeCategories : expenseCategories
   const activeCategory = financeCategoryMeta(type === "transfer" ? "transfer" : category)
 
-  const resetForm = () => {
+  const handleClose = () => {
     setType(defaultType)
     setAmount("")
     setCategory("food")
@@ -65,10 +65,6 @@ export function AddTransactionSheet({
     setAccountId("")
     setToAccountId("")
     setSubscriptionId("")
-  }
-
-  const handleClose = () => {
-    resetForm()
     onClose()
   }
 
@@ -82,11 +78,8 @@ export function AddTransactionSheet({
     if (sub) {
       setNote(sub.name)
       setAmount(String(sub.price))
-      if (sub.accountId) {
-        setAccountId(sub.accountId)
-      }
-      const mappedCat = mapSubscriptionCategoryToFinanceCategory(sub.category)
-      setCategory(mappedCat)
+      if (sub.accountId) setAccountId(sub.accountId)
+      setCategory(mapSubscriptionCategoryToFinanceCategory(sub.category))
     }
   }
 
@@ -103,19 +96,19 @@ export function AddTransactionSheet({
   const handleSave = async () => {
     const parsed = parseFloat(amount)
     if (isNaN(parsed) || parsed <= 0) {
-      showToast("Please enter a valid amount", "error")
+      showToast("Enter a valid amount", "error")
       return
     }
     if (!date) {
-      showToast("Please enter a date (YYYY-MM-DD)", "error")
+      showToast("Enter a date", "error")
       return
     }
     if (!accountId) {
-      showToast("Please select an account", "error")
+      showToast("Select an account", "error")
       return
     }
     if (type === "transfer" && (!toAccountId || accountId === toAccountId)) {
-      showToast("Pick two different accounts for a transfer", "error")
+      showToast("Pick two different accounts", "error")
       return
     }
     setLoading(true)
@@ -135,14 +128,10 @@ export function AddTransactionSheet({
         icon: activeCategory.icon,
         color: activeCategory.color,
       })
-      showToast(
-        type === "income" ? "Income added" : type === "transfer" ? "Transfer recorded" : "Expense added",
-        "success"
-      )
+      showToast("Entry saved", "success")
       handleClose()
-    } catch (e) {
-      console.error(e)
-      showToast("Failed to save transaction", "error")
+    } catch {
+      showToast("Failed to save entry", "error")
     } finally {
       setLoading(false)
     }
@@ -154,20 +143,24 @@ export function AddTransactionSheet({
     { value: "transfer", label: "Transfer" },
   ]
 
+  const currencyCode = accounts?.find((a) => a._id === accountId)?.currency || "IDR"
+
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="fade"
       onRequestClose={handleClose}
     >
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }}>
+      <View style={{ flex: 1, backgroundColor: "rgba(10,10,15,0.72)", justifyContent: "flex-end" }}>
         <TouchableOpacity activeOpacity={1} onPress={handleClose} style={{ flex: 1 }} />
         <View
           style={{
-            backgroundColor: colors.background,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
+            backgroundColor: colors.card,
+            borderTopWidth: 1,
+            borderColor: colors.border,
+            borderTopLeftRadius: Radii.overlay,
+            borderTopRightRadius: Radii.overlay,
             maxHeight: "90%",
             paddingBottom: 28,
           }}
@@ -177,313 +170,237 @@ export function AddTransactionSheet({
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              paddingHorizontal: 16,
-              paddingVertical: 14,
+              paddingHorizontal: 18,
+              paddingVertical: 12,
               borderBottomWidth: 1,
               borderBottomColor: colors.borderLight,
             }}
           >
-            <Text style={{ fontSize: 18, fontWeight: "600", letterSpacing: -0.4, color: colors.text }}>
-              Add Transaction
+            <Text style={{ fontSize: 15, fontWeight: "500", color: colors.text }}>
+              New entry
             </Text>
             <TouchableOpacity
               onPress={handleClose}
+              accessibilityLabel="Close dialog"
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 15,
-                backgroundColor: colors.surfaceInset,
+                width: 44,
+                height: 44,
                 alignItems: "center",
                 justifyContent: "center",
+                marginRight: -10,
               }}
             >
-              <X size={15} color={colors.text} />
+              <X size={16} color={colors.mutedText} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }} keyboardShouldPersistTaps="handled">
-            {/* Type selector */}
-            <View
-              style={{
-                flexDirection: "row",
-                gap: 6,
-                backgroundColor: colors.surfaceInset,
-                borderRadius: 12,
-                padding: 4,
-              }}
-            >
-              {typeTabs.map((t) => (
-                <TouchableOpacity
-                  key={t.value}
-                  onPress={() => handleTypeChange(t.value)}
-                  style={{
-                    flex: 1,
-                    paddingVertical: 9,
-                    borderRadius: 14,
-                    alignItems: "center",
-                    backgroundColor:
-                      type === t.value
-                        ? t.value === "income"
-                          ? colors.emerald
-                          : t.value === "transfer"
-                          ? colors.blue
-                          : colors.primary
-                        : "transparent",
-                  }}
-                >
-                  <Text
+          <ScrollView contentContainerStyle={{ padding: 18, gap: 16 }} keyboardShouldPersistTaps="handled">
+            <View style={{ flexDirection: "row", gap: 18 }}>
+              {typeTabs.map((t) => {
+                const active = type === t.value
+                return (
+                  <TouchableOpacity
+                    key={t.value}
+                    onPress={() => handleTypeChange(t.value)}
                     style={{
-                      fontSize: 12,
-                      fontWeight: "500",
-                      color:
-                        type === t.value
-                          ? t.value === "expense"
-                            ? colors.primaryForeground
-                            : "#ffffff"
-                          : colors.mutedText,
+                      minHeight: 36,
+                      justifyContent: "center",
+                      borderBottomWidth: 1,
+                      borderBottomColor: active ? colors.text : "transparent",
+                      paddingBottom: 2,
                     }}
                   >
-                    {t.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* Amount */}
-            <View style={{ gap: 4 }}>
-              <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>AMOUNT</Text>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <TextInput
-                  value={amount}
-                  onChangeText={setAmount}
-                  keyboardType="numeric"
-                  placeholder="0.00"
-                  placeholderTextColor={colors.mutedText}
-                  style={{
-                    flex: 1,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 999,
-                    paddingHorizontal: 12,
-                    paddingVertical: 12,
-                    fontSize: 20,
-                    fontWeight: "600",
-                    color: colors.text,
-                    backgroundColor: colors.surfaceInset,
-                  }}
-                />
-                <Text style={{ fontSize: 12, fontWeight: "500", color: colors.mutedText, width: 36 }}>
-                  {accounts?.find((a) => a._id === accountId)?.currency || "IDR"}
-                </Text>
-              </View>
-            </View>
-
-            {/* Categories */}
-            {type !== "transfer" ? (
-              <View style={{ gap: 6 }}>
-                <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>CATEGORY</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                  {categoryOptions.map((c) => (
-                    <TouchableOpacity
-                      key={c.value}
-                      onPress={() => setCategory(c.value)}
+                    <Text
                       style={{
-                        width: "22%",
-                        alignItems: "center",
-                        gap: 6,
-                        paddingVertical: 10,
-                        paddingHorizontal: 4,
-                        borderRadius: 12,
-                        backgroundColor: category === c.value ? colors.surfaceHover : colors.surfaceInset,
-                        borderWidth: category === c.value ? 1.5 : 0,
-                        borderColor: colors.primary,
+                        fontSize: 13,
+                        fontWeight: active ? "500" : "400",
+                        color: active ? colors.text : colors.subtleText,
                       }}
                     >
-                      <View
+                      {t.label}
+                    </Text>
+                  </TouchableOpacity>
+                )
+              })}
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <Input
+                label={`Amount ${currencyCode}`}
+                value={amount}
+                onChangeText={setAmount}
+                keyboardType="numeric"
+                placeholder="0"
+                style={Type.numeral}
+                containerStyle={{ flex: 1 }}
+              />
+              <Input
+                label="Date"
+                value={date}
+                onChangeText={setDate}
+                placeholder="YYYY-MM-DD"
+                style={Type.numeral}
+                containerStyle={{ flex: 1 }}
+              />
+            </View>
+
+            <Input
+              label="Title or note"
+              value={note}
+              onChangeText={setNote}
+              placeholder={type === "income" ? "Salary" : "Lunch"}
+            />
+
+            {type !== "transfer" ? (
+              <View style={{ gap: 8 }}>
+                <Text style={[Type.label, { color: colors.mutedText }]}>Category</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {categoryOptions.map((c) => {
+                    const active = category === c.value
+                    return (
+                      <TouchableOpacity
+                        key={c.value}
+                        onPress={() => setCategory(c.value)}
                         style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 999,
-                          backgroundColor: category === c.value ? colors.background : colors.surfaceHover,
-                          alignItems: "center",
+                          minHeight: 36,
                           justifyContent: "center",
+                          paddingHorizontal: 12,
+                          borderRadius: Radii.control,
+                          backgroundColor: active ? colors.surfaceHover : colors.well,
                         }}
                       >
-                        <DynamicIcon name={c.icon} size={15} color={colors.text} />
-                      </View>
-                      <Text
-                        numberOfLines={2}
-                        style={{ fontSize: 9, fontWeight: "600", color: colors.text, textAlign: "center" }}
-                      >
-                        {c.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: active ? "500" : "400",
+                            color: active ? colors.text : colors.mutedText,
+                          }}
+                        >
+                          {c.label}
+                        </Text>
+                      </TouchableOpacity>
+                    )
+                  })}
+                </ScrollView>
               </View>
             ) : null}
 
-            {/* Accounts */}
-            <View style={{ flexDirection: type === "transfer" ? "row" : "column", gap: 10 }}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>
-                  {type === "transfer" ? "FROM ACCOUNT" : "ACCOUNT"}
-                </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                  {(accounts || []).map((a) => (
+            <View style={{ gap: 8 }}>
+              <Text style={[Type.label, { color: colors.mutedText }]}>
+                {type === "transfer" ? "From account" : "Account"}
+              </Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {(accounts || []).map((a) => {
+                  const active = accountId === a._id
+                  return (
                     <TouchableOpacity
                       key={a._id}
                       onPress={() => setAccountId(a._id)}
                       style={{
+                        minHeight: 36,
+                        justifyContent: "center",
                         paddingHorizontal: 12,
-                        paddingVertical: 8,
-                        borderRadius: 14,
-                        backgroundColor: accountId === a._id ? colors.primary : colors.surfaceInset,
+                        borderRadius: Radii.control,
+                        backgroundColor: active ? colors.surfaceHover : colors.well,
                       }}
                     >
                       <Text
                         style={{
                           fontSize: 12,
-                          fontWeight: "600",
-                          color: accountId === a._id ? colors.primaryForeground : colors.text,
+                          fontWeight: active ? "500" : "400",
+                          color: active ? colors.text : colors.mutedText,
                         }}
                       >
                         {a.name}
                       </Text>
                     </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-              {type === "transfer" ? (
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>TO ACCOUNT</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                    {(accounts || [])
-                      .filter((a) => a._id !== accountId)
-                      .map((a) => (
+                  )
+                })}
+              </ScrollView>
+            </View>
+
+            {type === "transfer" ? (
+              <View style={{ gap: 8 }}>
+                <Text style={[Type.label, { color: colors.mutedText }]}>To account</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {(accounts || [])
+                    .filter((a) => a._id !== accountId)
+                    .map((a) => {
+                      const active = toAccountId === a._id
+                      return (
                         <TouchableOpacity
                           key={a._id}
                           onPress={() => setToAccountId(a._id)}
                           style={{
+                            minHeight: 36,
+                            justifyContent: "center",
                             paddingHorizontal: 12,
-                            paddingVertical: 8,
-                            borderRadius: 14,
-                            backgroundColor: toAccountId === a._id ? colors.primary : colors.surfaceInset,
+                            borderRadius: Radii.control,
+                            backgroundColor: active ? colors.surfaceHover : colors.well,
                           }}
                         >
                           <Text
                             style={{
                               fontSize: 12,
-                              fontWeight: "600",
-                              color: toAccountId === a._id ? colors.primaryForeground : colors.text,
+                              fontWeight: active ? "500" : "400",
+                              color: active ? colors.text : colors.mutedText,
                             }}
                           >
                             {a.name}
                           </Text>
                         </TouchableOpacity>
-                      ))}
-                  </ScrollView>
-                </View>
-              ) : null}
-            </View>
-
-            {/* Linked Subscription */}
-            {type === "expense" && subscriptions && subscriptions.length > 0 ? (
-              <View style={{ gap: 4 }}>
-                <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>
-                  LINK TO SUBSCRIPTION (OPTIONAL)
-                </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                  <TouchableOpacity
-                    onPress={() => handleSelectSubscription("")}
-                    style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 8,
-                      borderRadius: 14,
-                      backgroundColor: !subscriptionId ? colors.primary : colors.surfaceInset,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: "600",
-                        color: !subscriptionId ? colors.primaryForeground : colors.text,
-                      }}
-                    >
-                      None
-                    </Text>
-                  </TouchableOpacity>
-                  {subscriptions.map((s) => (
-                    <TouchableOpacity
-                      key={s._id}
-                      onPress={() => handleSelectSubscription(s._id)}
-                      style={{
-                        paddingHorizontal: 12,
-                        paddingVertical: 8,
-                        borderRadius: 14,
-                        backgroundColor: subscriptionId === s._id ? colors.primary : colors.surfaceInset,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 12,
-                          fontWeight: "600",
-                          color: subscriptionId === s._id ? colors.primaryForeground : colors.text,
-                        }}
-                      >
-                        {s.name} ({s.currency} {s.price})
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                      )
+                    })}
                 </ScrollView>
               </View>
             ) : null}
 
-            {/* Date & Note */}
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>DATE</Text>
-                <TextInput
-                  value={date}
-                  onChangeText={setDate}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={colors.mutedText}
-                  style={{
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 14,
-                    paddingHorizontal: 10,
-                    paddingVertical: 9,
-                    fontSize: 14,
-                    color: colors.text,
-                    backgroundColor: colors.surfaceInset,
-                  }}
-                />
+            {type === "expense" && subscriptions && subscriptions.length > 0 ? (
+              <View style={{ gap: 8 }}>
+                <Text style={[Type.label, { color: colors.mutedText }]}>Link bill</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  <TouchableOpacity
+                    onPress={() => handleSelectSubscription("")}
+                    style={{
+                      minHeight: 36,
+                      justifyContent: "center",
+                      paddingHorizontal: 12,
+                      borderRadius: Radii.control,
+                      backgroundColor: !subscriptionId ? colors.surfaceHover : colors.well,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, color: !subscriptionId ? colors.text : colors.mutedText }}>
+                      None
+                    </Text>
+                  </TouchableOpacity>
+                  {subscriptions.map((s) => {
+                    const active = subscriptionId === s._id
+                    return (
+                      <TouchableOpacity
+                        key={s._id}
+                        onPress={() => handleSelectSubscription(s._id)}
+                        style={{
+                          minHeight: 36,
+                          justifyContent: "center",
+                          paddingHorizontal: 12,
+                          borderRadius: Radii.control,
+                          backgroundColor: active ? colors.surfaceHover : colors.well,
+                        }}
+                      >
+                        <Text style={{ fontSize: 12, color: active ? colors.text : colors.mutedText }}>
+                          {s.name}
+                        </Text>
+                      </TouchableOpacity>
+                    )
+                  })}
+                </ScrollView>
               </View>
-              <View style={{ flex: 1.4, gap: 4 }}>
-                <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText }}>NOTE</Text>
-                <TextInput
-                  value={note}
-                  onChangeText={setNote}
-                  placeholder={type === "income" ? "e.g. March salary" : "e.g. Lunch with team"}
-                  placeholderTextColor={colors.mutedText}
-                  style={{
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 14,
-                    paddingHorizontal: 10,
-                    paddingVertical: 9,
-                    fontSize: 14,
-                    color: colors.text,
-                    backgroundColor: colors.surfaceInset,
-                  }}
-                />
-              </View>
-            </View>
+            ) : null}
 
-            <Button size="lg" onPress={handleSave} loading={loading}>
-              {type === "income" ? "Add Income" : type === "transfer" ? "Record Transfer" : "Add Expense"}
-            </Button>
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 10, paddingTop: 4 }}>
+              <Button variant="ghost" onPress={handleClose}>Cancel</Button>
+              <Button onPress={handleSave} loading={loading}>Save entry</Button>
+            </View>
           </ScrollView>
         </View>
       </View>

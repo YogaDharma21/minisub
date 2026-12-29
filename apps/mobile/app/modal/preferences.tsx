@@ -12,29 +12,18 @@ import { useRouter } from "expo-router"
 import { useQuery, useMutation } from "convex/react"
 import { useAuth } from "@clerk/expo"
 import { api } from "@/convex/_generated/api"
-import {
-  Moon,
-  Sun,
-  Laptop,
-  Globe,
-  Bell,
-  Target,
-  X,
-  Check,
-  Search,
-  SlidersHorizontal,
-  BellRing,
-} from "lucide-react-native"
+import { X, Check } from "lucide-react-native"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Radii, Type } from "@/constants/theme"
 import { currencies, getSymbol } from "@/constants/currencies"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
-import { useThemeColor, ThemeMode } from "@/hooks/use-theme-color"
+import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert } from "@/hooks/use-alert"
 
 export default function PreferencesModal() {
   const router = useRouter()
-  const { colors, themeMode, setThemeMode } = useThemeColor()
+  const { colors } = useThemeColor()
   const { isSignedIn } = useAuth()
   const { primaryCurrency, setPrimaryCurrency } = usePrimaryCurrency()
   const { showAlert, showToast } = useAlert()
@@ -55,18 +44,10 @@ export default function PreferencesModal() {
       ? String(userSettings.monthlyBudgetCap)
       : "")
 
-  const handleThemeChange = async (mode: ThemeMode) => {
-    await setThemeMode(mode)
-    showToast(
-      `Theme set to ${mode === "system" ? "System default" : mode === "dark" ? "Dark Mode" : "Light Mode"}`,
-      "success"
-    )
-  }
-
   const handleCurrencyChange = async (curr: string) => {
     await setPrimaryCurrency(curr)
     setCurrencyModalOpen(false)
-    showToast(`Primary currency updated to ${curr} (${getSymbol(curr)})`, "success")
+    showToast(`Currency set to ${curr}`, "success")
   }
 
   const handleReminderDaysChange = async (days: number) => {
@@ -74,13 +55,13 @@ export default function PreferencesModal() {
     try {
       await updateSettings({ reminderDays: days })
       showToast(
-        `Alert timing set to ${days === 0 ? "Same day" : `${days} days before`}`,
+        days === 0 ? "Alert set to same day" : `Alert set to ${days}d before`,
         "success"
       )
     } catch {
       showAlert({
         title: "Error",
-        message: "Failed to update reminder settings.",
+        message: "Failed to update reminder timing.",
         icon: "error",
       })
     }
@@ -93,14 +74,14 @@ export default function PreferencesModal() {
       await updateSettings({ monthlyBudgetCap: val })
       showToast(
         val
-          ? `Budget cap set to ${getSymbol(primaryCurrency)}${val.toLocaleString()}`
-          : "Budget cap cleared",
+          ? `Monthly cap set to ${getSymbol(primaryCurrency)}${val.toLocaleString()}`
+          : "Monthly cap cleared",
         "success"
       )
     } catch {
       showAlert({
         title: "Error",
-        message: "Failed to save monthly budget cap.",
+        message: "Failed to save monthly cap.",
         icon: "error",
       })
     } finally {
@@ -110,8 +91,10 @@ export default function PreferencesModal() {
 
   const handleTestNotification = () => {
     showAlert({
-      title: "MiniSub Alert Preview",
-      message: `Sample renewal alert: Payment of ${getSymbol(primaryCurrency)}14.99 is scheduled in ${reminderDays === 0 ? "today" : `${reminderDays} day(s)`}.`,
+      title: "Alert preview",
+      message: `Renewal of ${getSymbol(primaryCurrency)}14.99 due ${
+        reminderDays === 0 ? "today" : `in ${reminderDays} days`
+      }.`,
       icon: "info",
     })
   }
@@ -123,429 +106,237 @@ export default function PreferencesModal() {
   )
 
   return (
-    <SafeAreaView edges={["top", "bottom", "left", "right"]} style={{ flex: 1, backgroundColor: colors.background }}>
-      {/* Header */}
+    <SafeAreaView
+      edges={["top", "bottom", "left", "right"]}
+      style={{ flex: 1, backgroundColor: colors.background }}
+    >
       <View
         style={{
+          height: 52,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
           paddingHorizontal: 16,
-          paddingVertical: 14,
           borderBottomWidth: 1,
           borderBottomColor: colors.borderLight,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <View
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 999,
-              backgroundColor: colors.surfaceInset,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <SlidersHorizontal size={18} color={colors.text} />
-          </View>
-          <View>
-            <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>
-              Preferences
-            </Text>
-            <Text style={{ fontSize: 11, color: colors.mutedText }}>
-              Theme, currency, and alert controls
-            </Text>
-          </View>
-        </View>
-
+        <Text style={{ fontSize: 18, fontWeight: "500", color: colors.text }}>
+          Preferences
+        </Text>
         <TouchableOpacity
+          activeOpacity={0.75}
           onPress={() => router.back()}
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 16,
-            backgroundColor: colors.surfaceInset,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
+          style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 4 }}
         >
-          <X size={18} color={colors.text} />
+          <Text style={{ fontSize: 13, color: colors.mutedText }}>Done</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 20, paddingBottom: 50 }}>
-        {/* 1. Theme & Appearance */}
-        <View style={{ gap: 8 }}>
-          <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText, paddingHorizontal: 4 }}>
-            APPEARANCE & THEME
-          </Text>
-
-          <View
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingVertical: 16,
+          gap: 28,
+          paddingBottom: 48,
+        }}
+      >
+        <View>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => setCurrencyModalOpen(true)}
             style={{
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 14,
-              padding: 14,
-              gap: 12,
+              minHeight: 54,
+              paddingVertical: 12,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              borderBottomWidth: 1,
+              borderBottomColor: colors.borderLight,
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Moon size={18} color={colors.text} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-                  Dark Mode & Interface Theme
-                </Text>
-                <Text style={{ fontSize: 11, color: colors.mutedText, marginTop: 1 }}>
-                  Select light, dark, or follow device system
-                </Text>
-              </View>
-            </View>
-
-            <View style={{ flexDirection: "row", gap: 8, paddingTop: 4 }}>
-              {[
-                { mode: "system" as ThemeMode, label: "System", icon: Laptop },
-                { mode: "light" as ThemeMode, label: "Light", icon: Sun },
-                { mode: "dark" as ThemeMode, label: "Dark", icon: Moon },
-              ].map(({ mode, label, icon: IconComponent }) => {
-                const isSelected = themeMode === mode
-                return (
-                  <TouchableOpacity
-                    key={mode}
-                    onPress={() => handleThemeChange(mode)}
-                    style={{
-                      flex: 1,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 6,
-                      paddingVertical: 10,
-                      borderRadius: 999,
-                      backgroundColor: isSelected ? colors.primary : colors.surfaceInset,
-                      borderWidth: 1,
-                      borderColor: isSelected ? colors.primary : colors.border,
-                    }}
-                  >
-                    <IconComponent
-                      size={14}
-                      color={isSelected ? colors.primaryForeground : colors.mutedText}
-                    />
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: "500",
-                        color: isSelected ? colors.primaryForeground : colors.mutedText,
-                      }}
-                    >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                )
-              })}
-            </View>
-          </View>
-        </View>
-
-        {/* 2. Primary Currency */}
-        <View style={{ gap: 8 }}>
-          <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText, paddingHorizontal: 4 }}>
-            PRIMARY CONVERSION CURRENCY
-          </Text>
-
-          <View
-            style={{
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 14,
-              overflow: "hidden",
-            }}
-          >
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => setCurrencyModalOpen(true)}
+            <Text style={{ fontSize: 14, color: colors.text }}>Currency</Text>
+            <Text
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                padding: 14,
-                gap: 12,
+                fontSize: 13,
+                color: colors.mutedText,
+                fontVariant: ["tabular-nums"],
               }}
             >
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 999,
-                  backgroundColor: colors.surfaceInset,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Globe size={18} color={colors.text} />
-              </View>
-
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-                  Primary Currency
-                </Text>
-                <Text style={{ fontSize: 11, color: colors.mutedText, marginTop: 1 }}>
-                  Convert dashboard, totals, and stats to {primaryCurrency}
-                </Text>
-              </View>
-
-              <View
-                style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 14,
-                  backgroundColor: colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text }}>
-                  {primaryCurrency} ({getSymbol(primaryCurrency)})
-                </Text>
-              </View>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* 3. Alerts & Reminders */}
-        <View style={{ gap: 8 }}>
-          <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText, paddingHorizontal: 4 }}>
-            ALERTS & REMINDER TIMING
-          </Text>
+              {primaryCurrency} {getSymbol(primaryCurrency)}
+            </Text>
+          </TouchableOpacity>
 
           <View
             style={{
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 14,
-              padding: 14,
-              gap: 14,
+              minHeight: 54,
+              paddingVertical: 14,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.borderLight,
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Bell size={18} color={colors.text} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-                  Renewal & Trial Alerts
-                </Text>
-                <Text style={{ fontSize: 11, color: colors.mutedText, marginTop: 1 }}>
-                  How many days in advance to notify before billing occurs
-                </Text>
-              </View>
-            </View>
-
-            <View style={{ flexDirection: "row", gap: 6 }}>
+            <Text style={{ fontSize: 14, color: colors.text }}>Reminders</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
               {[0, 1, 3, 5, 7].map((days) => {
                 const isSelected = reminderDays === days
                 return (
                   <TouchableOpacity
                     key={days}
                     onPress={() => handleReminderDaysChange(days)}
+                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                     style={{
-                      flex: 1,
-                      paddingVertical: 8,
-                      borderRadius: 14,
-                      backgroundColor: isSelected ? colors.primary : colors.surfaceInset,
-                      borderWidth: 1,
-                      borderColor: isSelected ? colors.primary : colors.border,
-                      alignItems: "center",
+                      borderBottomWidth: 1,
+                      borderBottomColor: isSelected ? colors.text : "transparent",
+                      paddingBottom: 2,
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 11,
-                        fontWeight: "500",
-                        color: isSelected ? colors.primaryForeground : colors.mutedText,
+                        fontSize: 13,
+                        fontWeight: isSelected ? "500" : "400",
+                        color: isSelected ? colors.text : colors.subtleText,
+                        fontVariant: ["tabular-nums"],
                       }}
                     >
-                      {days === 0 ? "Same Day" : `${days}d`}
+                      {days}d
                     </Text>
                   </TouchableOpacity>
                 )
               })}
             </View>
-
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={handleTestNotification}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-                backgroundColor: colors.surfaceInset,
-                borderWidth: 1,
-                borderColor: colors.border,
-                paddingVertical: 10,
-                borderRadius: 999,
-              }}
-            >
-              <BellRing size={14} color={colors.text} />
-              <Text style={{ fontSize: 12, fontWeight: "500", color: colors.text }}>
-                Send Test Alert Notification
-              </Text>
-            </TouchableOpacity>
           </View>
-        </View>
 
-        {/* 4. Monthly Spending Budget Cap */}
-        <View style={{ gap: 8 }}>
-          <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedText, paddingHorizontal: 4 }}>
-            MONTHLY SPENDING BUDGET CAP
-          </Text>
-
-          <View
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={handleTestNotification}
             style={{
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 14,
-              padding: 14,
-              gap: 12,
+              minHeight: 50,
+              paddingVertical: 12,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              borderBottomWidth: 1,
+              borderBottomColor: colors.borderLight,
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Target size={18} color={colors.text} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-                  Monthly Budget Limit
-                </Text>
-                <Text style={{ fontSize: 11, color: colors.mutedText }}>
-                  Shows visual warning progress bar on dashboard
-                </Text>
-              </View>
-            </View>
+            <Text style={{ fontSize: 14, color: colors.text }}>Preview alert</Text>
+            <Text style={{ fontSize: 12, color: colors.mutedText }}>Send</Text>
+          </TouchableOpacity>
+        </View>
 
-            <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-              <View style={{ flex: 1 }}>
-                <Input
-                  placeholder={`e.g. 200 (${getSymbol(primaryCurrency)})`}
-                  value={budgetCapInput}
-                  onChangeText={setBudgetCapDraft}
-                  keyboardType="numeric"
-                />
-              </View>
-              <Button
-                onPress={handleSaveBudgetCap}
-                loading={savingBudget}
-                disabled={savingBudget}
-                style={{ height: 42, paddingHorizontal: 16 }}
-              >
-                Save Cap
-              </Button>
-            </View>
-          </View>
+        <View style={{ gap: 12 }}>
+          <Input
+            label={`Monthly cap ${primaryCurrency}`}
+            placeholder={`Amount in ${getSymbol(primaryCurrency)}`}
+            value={budgetCapInput}
+            onChangeText={setBudgetCapDraft}
+            keyboardType="numeric"
+            style={Type.numeral}
+          />
+          <Button
+            onPress={handleSaveBudgetCap}
+            loading={savingBudget}
+            disabled={savingBudget}
+            style={{ alignSelf: "flex-start" }}
+          >
+            Save cap
+          </Button>
         </View>
       </ScrollView>
 
-      {/* Currency Selection Modal */}
-      {currencyModalOpen && (
-        <Modal
-          visible={currencyModalOpen}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setCurrencyModalOpen(false)}
+      <Modal
+        visible={currencyModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCurrencyModalOpen(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(10,10,15,0.72)",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: 20,
+          }}
         >
           <View
             style={{
-              flex: 1,
-              backgroundColor: "rgba(0,0,0,0.65)",
-              justifyContent: "center",
-              alignItems: "center",
-              padding: 20,
+              width: "100%",
+              maxWidth: 360,
+              maxHeight: "80%",
+              backgroundColor: colors.card,
+              borderRadius: Radii.overlay,
+              borderWidth: 1,
+              borderColor: colors.border,
+              padding: 18,
+              gap: 14,
             }}
           >
             <View
               style={{
-                width: "100%",
-                maxWidth: 360,
-                maxHeight: "80%",
-                backgroundColor: colors.card,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: colors.border,
-                padding: 16,
-                gap: 12,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
               }}
             >
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <Text style={{ fontSize: 18, fontWeight: "600", letterSpacing: -0.4, color: colors.text }}>
-                  Select Primary Currency
-                </Text>
-                <TouchableOpacity onPress={() => setCurrencyModalOpen(false)}>
-                  <X size={18} color={colors.mutedText} />
-                </TouchableOpacity>
-              </View>
-
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  backgroundColor: colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 14,
-                  paddingHorizontal: 10,
-                  gap: 8,
-                }}
+              <Text style={{ fontSize: 15, fontWeight: "500", color: colors.text }}>
+                Primary currency
+              </Text>
+              <TouchableOpacity
+                onPress={() => setCurrencyModalOpen(false)}
+                accessibilityLabel="Close dialog"
               >
-                <Search size={14} color={colors.mutedText} />
-                <TextInput
-                  placeholder="Search currencies..."
-                  placeholderTextColor={colors.mutedText}
-                  value={currencySearch}
-                  onChangeText={setCurrencySearch}
-                  style={{
-                    flex: 1,
-                    paddingVertical: 8,
-                    fontSize: 13,
-                    color: colors.text,
-                  }}
-                />
-              </View>
-
-              <ScrollView style={{ maxHeight: 300 }}>
-                <View style={{ gap: 4 }}>
-                  {filteredCurrencies.map((c) => {
-                    const isSelected = primaryCurrency === c.value
-                    return (
-                      <TouchableOpacity
-                        key={c.value}
-                        onPress={() => handleCurrencyChange(c.value)}
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          paddingVertical: 10,
-                          paddingHorizontal: 12,
-                          borderRadius: 14,
-                          backgroundColor: isSelected ? colors.surfaceInset : "transparent",
-                        }}
-                      >
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                          <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>
-                            {c.value}
-                          </Text>
-                          <Text style={{ fontSize: 12, color: colors.mutedText }}>
-                            ({getSymbol(c.value)}) · {c.label.split(" - ")[1] || c.label}
-                          </Text>
-                        </View>
-                        {isSelected ? <Check size={16} color={colors.primary} /> : null}
-                      </TouchableOpacity>
-                    )
-                  })}
-                </View>
-              </ScrollView>
+                <X size={16} color={colors.mutedText} />
+              </TouchableOpacity>
             </View>
+
+            <TextInput
+              placeholder="Search currencies"
+              placeholderTextColor={colors.subtleText}
+              value={currencySearch}
+              onChangeText={setCurrencySearch}
+              style={{
+                minHeight: 44,
+                backgroundColor: colors.well,
+                borderRadius: Radii.control,
+                paddingHorizontal: 12,
+                fontSize: 13,
+                color: colors.text,
+              }}
+            />
+
+            <ScrollView style={{ maxHeight: 300 }}>
+              {filteredCurrencies.map((c) => {
+                const isSelected = primaryCurrency === c.value
+                return (
+                  <TouchableOpacity
+                    key={c.value}
+                    onPress={() => handleCurrencyChange(c.value)}
+                    style={{
+                      minHeight: 44,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      paddingHorizontal: 8,
+                      borderBottomWidth: 1,
+                      borderBottomColor: colors.borderLight,
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, color: colors.text }}>
+                      {c.value}, {getSymbol(c.value)}
+                    </Text>
+                    {isSelected ? <Check size={15} color={colors.signal} /> : null}
+                  </TouchableOpacity>
+                )
+              })}
+            </ScrollView>
           </View>
-        </Modal>
-      )}
+        </View>
+      </Modal>
     </SafeAreaView>
   )
 }

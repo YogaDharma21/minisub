@@ -8,7 +8,7 @@ import {
   ViewStyle,
 } from "react-native"
 import { useThemeColor } from "@/hooks/use-theme-color"
-import { Type } from "@/constants/theme"
+import { Radii, Type } from "@/constants/theme"
 
 export interface InputProps extends TextInputProps {
   label?: string
@@ -31,7 +31,7 @@ export function Input({
   const { colors } = useThemeColor()
 
   return (
-    <View style={[{ gap: 8 }, containerStyle]}>
+    <View style={[{ gap: 6 }, containerStyle]}>
       {label ? (
         <Text style={[Type.label, { color: colors.mutedText }]}>
           {label}
@@ -41,12 +41,12 @@ export function Input({
         style={{
           flexDirection: "row",
           alignItems: "center",
-          backgroundColor: colors.surfaceInset,
-          borderWidth: 1,
-          borderColor: error ? colors.destructive : colors.border,
-          borderRadius: 14,
+          backgroundColor: colors.well,
+          borderWidth: error ? 1 : 0,
+          borderColor: error ? colors.destructive : "transparent",
+          borderRadius: Radii.control,
           paddingHorizontal: 12,
-          minHeight: 46,
+          minHeight: 44,
           gap: 8,
         }}
       >
@@ -57,8 +57,7 @@ export function Input({
             {
               flex: 1,
               color: colors.text,
-              fontSize: 14,
-              letterSpacing: -0.1,
+              fontSize: 13,
               paddingVertical: 10,
             },
             style,

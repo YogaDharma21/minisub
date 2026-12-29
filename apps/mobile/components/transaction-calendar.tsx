@@ -1,13 +1,11 @@
 import React, { useMemo } from "react"
 import { View, Text, TouchableOpacity } from "react-native"
 import { useRouter } from "expo-router"
-import { ChevronRight } from "lucide-react-native"
-import { DynamicIcon } from "@/components/dynamic-icon"
+import { Radii } from "@/constants/theme"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { useThemeColor } from "@/hooks/use-theme-color"
 import { convertCurrency, formatCurrencyAmount } from "@/lib/currency"
-import { financeCategoryMeta } from "@/constants/finance"
-import { Label, Surface } from "@/components/ui/surface"
+import { Numeral } from "@/components/ui/surface"
 
 interface TransactionCalendarProps {
   transactions: {
@@ -35,7 +33,7 @@ export function TransactionCalendar({ transactions }: TransactionCalendarProps) 
       label: string
       income: number
       expense: number
-      items: TransactionCalendarProps["transactions"]
+      count: number
     }[] = []
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
@@ -50,10 +48,14 @@ export function TransactionCalendar({ transactions }: TransactionCalendarProps) 
       }
       days.push({
         date: key,
-        label: d.toLocaleDateString("en-US", { weekday: "short", month: "numeric", day: "numeric" }),
+        label: d.toLocaleDateString("en-US", {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+        }),
         income,
         expense,
-        items,
+        count: items.length,
       })
     }
     return days
@@ -62,54 +64,65 @@ export function TransactionCalendar({ transactions }: TransactionCalendarProps) 
   const maxFlow = Math.max(1, ...dailyTotals.map((d) => d.income + d.expense))
 
   return (
-    <Surface style={{ padding: 18, gap: 12 }}>
+    <View style={{ gap: 12 }}>
       <View
         style={{
           flexDirection: "row",
           justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: 12,
+          alignItems: "center",
         }}
       >
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={{ fontSize: 15, fontWeight: "500", letterSpacing: -0.2, color: colors.text }}>
-            Daily cash flow
-          </Text>
-          <Label>Last 7 days</Label>
-        </View>
-        <TouchableOpacity onPress={() => router.push("/(tabs)/transactions" as never)}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 1 }}>
-            <Text style={{ fontSize: 11, fontWeight: "500", color: colors.mutedText }}>All</Text>
-            <ChevronRight size={12} color={colors.mutedText} />
-          </View>
+        <Text style={{ fontSize: 12, fontWeight: "500", color: colors.mutedText }}>
+          Last 7 days
+        </Text>
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={() => router.push("/(tabs)/transactions" as never)}
+          style={{ minHeight: 32, justifyContent: "center" }}
+        >
+          <Text style={{ fontSize: 12, color: colors.mutedText }}>Ledger</Text>
         </TouchableOpacity>
       </View>
-      <View style={{ gap: 12 }}>
+
+      <View>
         {dailyTotals.map((d) => (
-          <View key={d.date} style={{ gap: 5 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-              <Text style={{ fontSize: 12, color: colors.text }}>
-                {d.label}
-              </Text>
-              {d.items.length === 0 ? (
-                <Text style={{ fontSize: 11, color: colors.subtleText }}>—</Text>
-              ) : (
-                <Text style={{ fontSize: 11, fontVariant: ["tabular-nums"] }}>
-                  <Text style={{ color: colors.positive, fontWeight: "500" }}>
-                    +{formatCurrencyAmount(d.income, primaryCurrency)}
-                  </Text>{" "}
-                  <Text style={{ color: colors.negative, fontWeight: "500" }}>
-                    -{formatCurrencyAmount(d.expense, primaryCurrency)}
-                  </Text>
+          <View
+            key={d.date}
+            style={{
+              paddingVertical: 12,
+              gap: 8,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.borderLight,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                gap: 8,
+              }}
+            >
+              <Text style={{ fontSize: 13, color: colors.text }}>{d.label}</Text>
+              {d.count === 0 ? (
+                <Text style={{ fontSize: 12, color: colors.subtleText }}>
+                  None
                 </Text>
+              ) : (
+                <Numeral style={{ fontSize: 12, color: colors.mutedText }}>
+                  <Text style={{ color: colors.positive }}>
+                    +{formatCurrencyAmount(d.income, primaryCurrency)}
+                  </Text>
+                  {"  "}
+                  -{formatCurrencyAmount(d.expense, primaryCurrency)}
+                </Numeral>
               )}
             </View>
             <View
               style={{
                 flexDirection: "row",
                 height: 3,
-                borderRadius: 999,
-                backgroundColor: colors.surfaceInset,
+                borderRadius: Radii.cell,
+                backgroundColor: colors.surfaceHover,
                 overflow: "hidden",
                 gap: 2,
               }}
@@ -118,53 +131,22 @@ export function TransactionCalendar({ transactions }: TransactionCalendarProps) 
                 style={{
                   height: "100%",
                   width: `${((d.income / maxFlow) * 100).toFixed(1)}%` as `${number}%`,
-                  backgroundColor: colors.positive,
+                  backgroundColor: colors.signal,
+                  borderRadius: Radii.cell,
                 }}
               />
               <View
                 style={{
                   height: "100%",
                   width: `${((d.expense / maxFlow) * 100).toFixed(1)}%` as `${number}%`,
-                  backgroundColor: colors.negative,
+                  backgroundColor: colors.pigment,
+                  borderRadius: Radii.cell,
                 }}
               />
             </View>
-            {d.items.length > 0 ? (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {d.items.slice(0, 6).map((t) => {
-                  const meta = financeCategoryMeta(t.category)
-                  return (
-                    <View
-                      key={t._id}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 4,
-                        backgroundColor: colors.surfaceInset,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                        paddingHorizontal: 7,
-                        paddingVertical: 3,
-                        borderRadius: 999,
-                      }}
-                    >
-                      <DynamicIcon name={t.icon || meta.icon} size={10} color={colors.mutedText} />
-                      <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: "500", color: colors.mutedText, maxWidth: 90 }}>
-                        {t.note || meta.label}
-                      </Text>
-                    </View>
-                  )
-                })}
-                {d.items.length > 6 ? (
-                  <Text style={{ fontSize: 10, color: colors.mutedText }}>
-                    +{d.items.length - 6} more
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
           </View>
         ))}
       </View>
-    </Surface>
+    </View>
   )
 }

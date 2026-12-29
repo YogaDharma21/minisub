@@ -13,28 +13,18 @@ import { useMutation, useQuery } from "convex/react"
 import { useAuth } from "@clerk/expo"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
-import {
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  Pencil,
-  Trash2,
-  ArrowLeftRight,
-  Plus,
-  RefreshCw,
-} from "lucide-react-native"
-import { DynamicIcon } from "@/components/dynamic-icon"
+import { ChevronLeft, ChevronRight, X } from "lucide-react-native"
 import { RecurringTransactionSheet } from "@/components/recurring-transaction-sheet"
 import { Button } from "@/components/ui/button"
-import { Label, Numeral, Surface } from "@/components/ui/surface"
+import { Input } from "@/components/ui/input"
+import { Numeral } from "@/components/ui/surface"
+import { Radii, Type } from "@/constants/theme"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { useThemeColor } from "@/hooks/use-theme-color"
 import { useAlert } from "@/hooks/use-alert"
 import { convertCurrency, formatCurrencyAmount } from "@/lib/currency"
 import {
   RecurringTransactionDoc,
-  RecurringTypeFilter,
-  computeRecurringTotals,
   filterAndSortRecurring,
   formatFrequencyLabel,
 } from "@/lib/recurring"
@@ -43,9 +33,10 @@ import {
   financeCategoryMeta,
   financeCategories,
   currentMonthKey,
-  monthLabel,
   shiftMonth,
 } from "@/constants/finance"
+
+type LedgerFilter = "all" | TransactionType | "recurring"
 
 type TxnDoc = {
   _id: string
@@ -67,14 +58,11 @@ export default function TransactionsScreen() {
   const { colors } = useThemeColor()
   const { isSignedIn } = useAuth()
   const { showAlert, showToast } = useAlert()
-  const [viewMode, setViewMode] = useState<"transactions" | "recurring">("transactions")
+
   const [month, setMonth] = useState(currentMonthKey())
   const [search, setSearch] = useState("")
-  const [typeFilter, setTypeFilter] = useState<"all" | TransactionType>("all")
+  const [filter, setFilter] = useState<LedgerFilter>("all")
   const [editing, setEditing] = useState<TxnDoc | null>(null)
-  const [recurringSearch, setRecurringSearch] = useState("")
-  const [recurringTypeFilter, setRecurringTypeFilter] =
-    useState<RecurringTypeFilter>("all")
   const [recurringSheetOpen, setRecurringSheetOpen] = useState(false)
   const [editingRecurring, setEditingRecurring] =
     useState<RecurringTransactionDoc | null>(null)
@@ -84,7 +72,6 @@ export default function TransactionsScreen() {
     isSignedIn ? { month } : "skip"
   )
   const accounts = useQuery(api.accounts.list, isSignedIn ? {} : "skip")
-  const subscriptions = useQuery(api.subscriptions.list, isSignedIn ? {} : "skip")
   const recurringTransactions = useQuery(
     api.recurringTransactions.list,
     isSignedIn ? {} : "skip"
@@ -101,9 +88,12 @@ export default function TransactionsScreen() {
   const [editNote, setEditNote] = useState("")
   const [editCategory, setEditCategory] = useState("")
 
+  const isRecurring = filter === "recurring"
+
   const filtered = useMemo(() => {
+    if (isRecurring) return []
     let list = [...(transactions || [])]
-    if (typeFilter !== "all") list = list.filter((t) => t.type === typeFilter)
+    if (filter !== "all") list = list.filter((t) => t.type === filter)
     const q = search.trim().toLowerCase()
     if (q) {
       list = list.filter((t) => {
@@ -117,86 +107,29 @@ export default function TransactionsScreen() {
       })
     }
     return list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
-  }, [transactions, typeFilter, search])
+  }, [transactions, filter, isRecurring, search])
 
   const totals = useMemo(() => {
     let income = 0
     let expense = 0
-    for (const t of filtered) {
+    for (const t of transactions || []) {
       const converted = convertCurrency(t.amount, t.currency, primaryCurrency, rates)
       if (t.type === "income") income += converted
       else if (t.type === "expense") expense += converted
     }
     return { income, expense, net: income - expense }
-  }, [filtered, primaryCurrency, rates])
-
-  const recurringTotals = useMemo(
-    () =>
-      computeRecurringTotals(
-        (recurringTransactions || []) as RecurringTransactionDoc[],
-        primaryCurrency,
-        rates,
-        convertCurrency
-      ),
-    [recurringTransactions, primaryCurrency, rates]
-  )
+  }, [transactions, primaryCurrency, rates])
 
   const filteredRecurring = useMemo(
     () =>
       filterAndSortRecurring(
         (recurringTransactions || []) as RecurringTransactionDoc[],
-        recurringTypeFilter,
-        recurringSearch,
+        "all",
+        search,
         (category) => financeCategoryMeta(category).label
       ),
-    [recurringTransactions, recurringTypeFilter, recurringSearch]
+    [recurringTransactions, search]
   )
-
-  const openNewRecurring = () => {
-    setEditingRecurring(null)
-    setRecurringSheetOpen(true)
-  }
-
-  const openEditRecurring = (rule: RecurringTransactionDoc) => {
-    setEditingRecurring(rule)
-    setRecurringSheetOpen(true)
-  }
-
-  const handleToggleActive = async (rule: RecurringTransactionDoc) => {
-    try {
-      const nextState = await toggleActiveMutation({
-        id: rule._id as Id<"recurringTransactions">,
-      })
-      showToast(nextState ? "Rule activated" : "Rule paused", "success")
-    } catch {
-      showToast("Failed to update status", "error")
-    }
-  }
-
-  const handleDeleteRecurring = (rule: RecurringTransactionDoc) => {
-    showAlert({
-      title: "Delete Recurring Rule",
-      message: `Remove ${rule.name}? This cannot be undone.`,
-      icon: "warning",
-      buttons: [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await removeRecurringMutation({
-                id: rule._id as Id<"recurringTransactions">,
-              })
-              showToast("Recurring rule deleted", "success")
-            } catch {
-              showToast("Failed to delete recurring rule", "error")
-            }
-          },
-        },
-      ],
-    })
-  }
 
   const accountName = (id?: string) =>
     accounts?.find((a) => a._id === id)?.name
@@ -213,7 +146,7 @@ export default function TransactionsScreen() {
     if (!editing) return
     const parsed = parseFloat(editAmount)
     if (isNaN(parsed) || parsed <= 0) {
-      showToast("Please enter a valid amount", "error")
+      showToast("Enter a valid amount", "error")
       return
     }
     try {
@@ -224,18 +157,18 @@ export default function TransactionsScreen() {
         note: editNote || undefined,
         category: editCategory || undefined,
       })
-      showToast("Transaction updated", "success")
+      showToast("Entry updated", "success")
       setEditing(null)
     } catch {
-      showToast("Failed to update transaction", "error")
+      showToast("Failed to update entry", "error")
     }
   }
 
   const handleDelete = (t: TxnDoc) => {
     const meta = financeCategoryMeta(t.category)
     showAlert({
-      title: "Delete Transaction",
-      message: `Remove ${t.note || meta.label} (${formatCurrencyAmount(convertCurrency(t.amount, t.currency, primaryCurrency, rates), primaryCurrency)})? This cannot be undone.`,
+      title: "Delete entry",
+      message: `Remove ${t.note || meta.label}?`,
       icon: "warning",
       buttons: [
         { text: "Cancel", style: "cancel" },
@@ -245,9 +178,46 @@ export default function TransactionsScreen() {
           onPress: async () => {
             try {
               await removeMutation({ id: t._id as never })
-              showToast("Transaction deleted", "success")
+              setEditing(null)
+              showToast("Entry deleted", "success")
             } catch {
-              showToast("Failed to delete transaction", "error")
+              showToast("Failed to delete entry", "error")
+            }
+          },
+        },
+      ],
+    })
+  }
+
+  const handleToggleActive = async (rule: RecurringTransactionDoc) => {
+    try {
+      const nextState = await toggleActiveMutation({
+        id: rule._id as Id<"recurringTransactions">,
+      })
+      showToast(nextState ? "Rule active" : "Rule paused", "success")
+    } catch {
+      showToast("Failed to update rule", "error")
+    }
+  }
+
+  const handleDeleteRecurring = (rule: RecurringTransactionDoc) => {
+    showAlert({
+      title: "Delete rule",
+      message: `Remove ${rule.name}?`,
+      icon: "warning",
+      buttons: [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await removeRecurringMutation({
+                id: rule._id as Id<"recurringTransactions">,
+              })
+              showToast("Rule deleted", "success")
+            } catch {
+              showToast("Failed to delete rule", "error")
             }
           },
         },
@@ -265,27 +235,27 @@ export default function TransactionsScreen() {
     return [...map.entries()]
   }, [filtered])
 
-  const filters: { value: "all" | TransactionType; label: string }[] = [
+  const filters: { value: LedgerFilter; label: string }[] = [
     { value: "all", label: "All" },
     { value: "expense", label: "Expenses" },
     { value: "income", label: "Income" },
     { value: "transfer", label: "Transfers" },
+    { value: "recurring", label: "Recurring" },
   ]
 
-  const hasRecurringFilter =
-    Boolean(recurringSearch.trim()) || recurringTypeFilter !== "all"
-
   return (
-    <SafeAreaView edges={["bottom", "left", "right"]} style={{ flex: 1, backgroundColor: colors.background }}>
+    <SafeAreaView
+      edges={["left", "right"]}
+      style={{ flex: 1, backgroundColor: colors.background }}
+    >
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingVertical: 14,
-          gap: 14,
-          paddingBottom: 110,
+          paddingTop: 12,
+          paddingBottom: 40,
+          gap: 20,
         }}
       >
-        {/* View mode toggle */}
         <View
           style={{
             flexDirection: "row",
@@ -294,685 +264,363 @@ export default function TransactionsScreen() {
             gap: 12,
           }}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 999,
-              padding: 4,
-              gap: 4,
-            }}
-          >
-            {(
-              [
-                { value: "transactions", label: "Transactions" },
-                { value: "recurring", label: "Recurring" },
-              ] as const
-            ).map((mode) => {
-              const active = viewMode === mode.value
-              return (
-                <TouchableOpacity
-                  key={mode.value}
-                  onPress={() => setViewMode(mode.value)}
-                  style={{
-                    paddingHorizontal: 14,
-                    paddingVertical: 6,
-                    borderRadius: 999,
-                    backgroundColor: active ? colors.primary : "transparent",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: "600",
-                      color: active ? colors.primaryForeground : colors.mutedText,
-                    }}
-                  >
-                    {mode.label}
-                  </Text>
-                </TouchableOpacity>
-              )
-            })}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              accessibilityLabel="Previous month"
+              onPress={() => setMonth(shiftMonth(month, -1))}
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: Radii.control,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ChevronLeft size={16} color={colors.mutedText} />
+            </TouchableOpacity>
+            <Text
+              style={{
+                fontSize: 12,
+                color: colors.mutedText,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {month}
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              accessibilityLabel="Next month"
+              onPress={() => setMonth(shiftMonth(month, 1))}
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: Radii.control,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ChevronRight size={16} color={colors.mutedText} />
+            </TouchableOpacity>
           </View>
 
-          {viewMode === "recurring" ? (
-            <Button
-              size="sm"
-              onPress={openNewRecurring}
-              icon={<Plus size={14} color={colors.primaryForeground} />}
+          {isRecurring ? (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => {
+                setEditingRecurring(null)
+                setRecurringSheetOpen(true)
+              }}
+              style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 4 }}
             >
-              New Rule
-            </Button>
+              <Text style={{ fontSize: 12, fontWeight: "500", color: colors.text }}>
+                New rule
+              </Text>
+            </TouchableOpacity>
           ) : null}
         </View>
 
-        {viewMode === "transactions" ? (
-          <>
-            {/* Month + totals */}
-        <Surface style={{ padding: 18, gap: 14 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-            <View style={{ gap: 3 }}>
-              <Label>Transactions</Label>
-              <Text style={{ fontSize: 15, fontWeight: "500", letterSpacing: -0.2, color: colors.text }}>
-                {monthLabel(month)}
-              </Text>
-            </View>
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              <TouchableOpacity
-                onPress={() => setMonth(shiftMonth(month, -1))}
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 999,
-                  backgroundColor: colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <ChevronLeft size={15} color={colors.text} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setMonth(shiftMonth(month, 1))}
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 999,
-                  backgroundColor: colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <ChevronRight size={15} color={colors.text} />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <View style={{ gap: 4 }}>
-            <Label>Net</Label>
-            <Numeral style={{ fontSize: 28 }}>
-              {formatCurrencyAmount(totals.net, primaryCurrency)}
-            </Numeral>
-          </View>
-
-          <View
-            style={{
-              flexDirection: "row",
-              gap: 12,
-              borderTopWidth: 1,
-              borderTopColor: colors.border,
-              paddingTop: 12,
-            }}
-          >
-            <View style={{ flex: 1, gap: 4 }}>
-              <Label>Income</Label>
-              <Numeral style={{ fontSize: 14, color: colors.positive }}>
-                +{formatCurrencyAmount(totals.income, primaryCurrency)}
-              </Numeral>
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Label>Expenses</Label>
-              <Numeral style={{ fontSize: 14, color: colors.negative }}>
-                -{formatCurrencyAmount(totals.expense, primaryCurrency)}
-              </Numeral>
-            </View>
-          </View>
-        </Surface>
-
-        {/* Search */}
         <View
           style={{
             flexDirection: "row",
-            alignItems: "center",
-            backgroundColor: colors.surfaceInset,
-            borderRadius: 999,
-            paddingHorizontal: 14,
-            gap: 8,
-            height: 40,
+            flexWrap: "wrap",
+            gap: 16,
           }}
         >
-          <Search size={16} color={colors.mutedText} />
+          <Text
+            style={{
+              fontSize: 12,
+              color: colors.mutedText,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            Net {formatCurrencyAmount(totals.net, primaryCurrency)}
+          </Text>
+          <Text
+            style={{
+              fontSize: 12,
+              color: colors.positive,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            In {formatCurrencyAmount(totals.income, primaryCurrency)}
+          </Text>
+          <Text
+            style={{
+              fontSize: 12,
+              color: colors.mutedText,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            Out {formatCurrencyAmount(totals.expense, primaryCurrency)}
+          </Text>
+        </View>
+
+        <View style={{ gap: 14 }}>
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search notes, categories, dates..."
-            placeholderTextColor={colors.mutedText}
-            style={{ flex: 1, fontSize: 14, color: colors.text, paddingVertical: 10 }}
+            placeholder={isRecurring ? "Search rules" : "Search ledger"}
+            placeholderTextColor={colors.subtleText}
+            accessibilityLabel={isRecurring ? "Search rules" : "Search ledger"}
             autoCapitalize="none"
-          />
-        </View>
-
-        {/* Type filter */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {filters.map((f) => (
-            <TouchableOpacity
-              key={f.value}
-              onPress={() => setTypeFilter(f.value)}
-              style={{
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-                borderRadius: 999,
-                backgroundColor: typeFilter === f.value ? colors.primary : colors.surfaceInset,
-                borderWidth: 1,
-                borderColor: typeFilter === f.value ? colors.primary : colors.border,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 11,
-                  fontWeight: "600",
-                  color: typeFilter === f.value ? colors.primaryForeground : colors.mutedText,
-                }}
-              >
-                {f.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        {/* List */}
-        {transactions === undefined ? (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 20 }} />
-        ) : filtered.length === 0 ? (
-          <View
             style={{
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderStyle: "dashed",
-              borderRadius: 24,
-              padding: 24,
-              alignItems: "center",
-              gap: 6,
+              minHeight: 44,
+              borderRadius: Radii.control,
+              backgroundColor: colors.well,
+              paddingHorizontal: 12,
+              fontSize: 13,
+              color: colors.text,
             }}
+          />
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 16, alignItems: "center" }}
           >
-            <ArrowLeftRight size={22} color={colors.subtleText} />
-            <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>
-              No transactions found
-            </Text>
-            <Text style={{ fontSize: 11, color: colors.mutedText, textAlign: "center" }}>
-              {search ? "Try a different search" : "Use the + tab to log your first transaction"}
-            </Text>
-          </View>
-        ) : (
-          grouped.map(([date, items]) => (
-            <View
-              key={date}
-              style={{
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 20,
-                overflow: "hidden",
-              }}
-            >
-              <View
-                style={{
-                  backgroundColor: colors.surfaceInset,
-                  paddingHorizontal: 12,
-                  paddingVertical: 7,
-                  borderBottomWidth: 1,
-                  borderBottomColor: colors.border,
-                }}
-              >
-                <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1, textTransform: "uppercase", color: colors.mutedText }}>
-                  {new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {
-                    weekday: "short",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </Text>
-              </View>
-              {items.map((t, i) => {
-                const meta = financeCategoryMeta(t.category)
-                return (
-                  <View
-                    key={t._id}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      padding: 12,
-                      gap: 10,
-                      borderTopWidth: i > 0 ? 1 : 0,
-                      borderTopColor: colors.borderLight,
-                    }}
-                  >
-                    <View
-                      style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: 999,
-                        backgroundColor: colors.surfaceInset,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <DynamicIcon name={t.icon || meta.icon} size={15} color={colors.mutedText} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                        <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: "500", color: colors.text, flexShrink: 1 }}>
-                          {t.type === "transfer"
-                            ? `Transfer${accountName(t.accountId) ? ` · ${accountName(t.accountId)}` : ""}${accountName(t.toAccountId) ? ` → ${accountName(t.toAccountId)}` : ""}`
-                            : t.note || meta.label}
-                        </Text>
-                        {t.subscriptionId && subscriptions ? (() => {
-                          const sub = subscriptions.find((s) => s._id === t.subscriptionId)
-                          return sub ? (
-                            <View
-                              style={{
-                                backgroundColor: colors.surfaceInset,
-                                borderWidth: 1,
-                                borderColor: colors.border,
-                                paddingHorizontal: 6,
-                                paddingVertical: 1,
-                                borderRadius: 999,
-                              }}
-                            >
-                              <Text style={{ fontSize: 8, fontWeight: "500", letterSpacing: 0.6, color: colors.mutedText }}>
-                                {sub.name}
-                              </Text>
-                            </View>
-                          ) : null
-                        })() : null}
-                        {t.recurringTransactionId ? (
-                          <TouchableOpacity
-                            onPress={() => setViewMode("recurring")}
-                            accessibilityRole="button"
-                            accessibilityLabel="View recurring rules"
-                            style={{
-                              backgroundColor: colors.blueBackground,
-                              borderWidth: 1,
-                              borderColor: colors.border,
-                              paddingHorizontal: 6,
-                              paddingVertical: 1,
-                              borderRadius: 999,
-                            }}
-                          >
-                            <Text style={{ fontSize: 8, fontWeight: "600", letterSpacing: 0.6, color: colors.blue }}>
-                              Recurring
-                            </Text>
-                          </TouchableOpacity>
-                        ) : null}
-                      </View>
-                      <Text numberOfLines={1} style={{ fontSize: 11, color: colors.mutedText }}>
-                        {meta.label}
-                        {t.type !== "transfer" && accountName(t.accountId) ? ` · ${accountName(t.accountId)}` : ""}
-                      </Text>
-                    </View>
-                    <View style={{ alignItems: "flex-end" }}>
-                      <Numeral
-                        style={{
-                          fontSize: 13,
-                          color: t.type === "income" ? colors.positive : t.type === "transfer" ? colors.mutedText : colors.text,
-                        }}
-                      >
-                        {t.type === "income" ? "+" : t.type === "expense" ? "-" : ""}
-                        {formatCurrencyAmount(
-                          convertCurrency(t.amount, t.currency, primaryCurrency, rates),
-                          primaryCurrency
-                        )}
-                      </Numeral>
-                      {t.currency !== primaryCurrency ? (
-                        <Text style={{ fontSize: 10, color: colors.mutedText }}>
-                          {t.amount} {t.currency}
-                        </Text>
-                      ) : null}
-                    </View>
-                    <TouchableOpacity onPress={() => openEdit(t)} style={{ padding: 4 }}>
-                      <Pencil size={14} color={colors.mutedText} />
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => handleDelete(t)} style={{ padding: 4 }}>
-                      <Trash2 size={14} color={colors.mutedText} />
-                    </TouchableOpacity>
-                  </View>
-                )
-              })}
-            </View>
-          ))
-        )}
-          </>
-        ) : (
-          <>
-            {/* Recurring summary */}
-            <Surface style={{ padding: 18, gap: 14 }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                <Label>Net Monthly Recurring</Label>
-                <View
-                  style={{
-                    backgroundColor: colors.surfaceInset,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 999,
-                    paddingHorizontal: 10,
-                    paddingVertical: 4,
-                  }}
-                >
-                  <Numeral style={{ fontSize: 11, fontWeight: "500", color: colors.mutedText }}>
-                    {recurringTotals.activeCount} / {recurringTotals.totalCount} active
-                  </Numeral>
-                </View>
-              </View>
-
-              <Numeral
-                style={{
-                  fontSize: 28,
-                  color:
-                    recurringTotals.netMonthly > 0
-                      ? colors.positive
-                      : recurringTotals.netMonthly < 0
-                        ? colors.negative
-                        : colors.text,
-                }}
-              >
-                {recurringTotals.netMonthly > 0
-                  ? "+"
-                  : recurringTotals.netMonthly < 0
-                    ? "-"
-                    : ""}
-                {formatCurrencyAmount(
-                  Math.abs(recurringTotals.netMonthly),
-                  primaryCurrency
-                )}
-              </Numeral>
-
-              <View
-                style={{
-                  flexDirection: "row",
-                  gap: 12,
-                  borderTopWidth: 1,
-                  borderTopColor: colors.border,
-                  paddingTop: 12,
-                }}
-              >
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Label>Monthly Inflow</Label>
-                  <Numeral style={{ fontSize: 14, color: colors.positive }}>
-                    +{formatCurrencyAmount(recurringTotals.monthlyInflow, primaryCurrency)}
-                  </Numeral>
-                </View>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Label>Monthly Commitment</Label>
-                  <Numeral style={{ fontSize: 14, color: colors.negative }}>
-                    -{formatCurrencyAmount(recurringTotals.monthlyCommitment, primaryCurrency)}
-                  </Numeral>
-                </View>
-              </View>
-            </Surface>
-
-            {/* Recurring search */}
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                backgroundColor: colors.surfaceInset,
-                borderRadius: 999,
-                paddingHorizontal: 14,
-                gap: 8,
-                height: 44,
-              }}
-            >
-              <Search size={16} color={colors.mutedText} />
-              <TextInput
-                value={recurringSearch}
-                onChangeText={setRecurringSearch}
-                placeholder="Search rules, categories, dates..."
-                placeholderTextColor={colors.mutedText}
-                style={{ flex: 1, fontSize: 14, color: colors.text, paddingVertical: 10 }}
-                autoCapitalize="none"
-              />
-            </View>
-
-            {/* Recurring type filter */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-              {filters.map((f) => (
+            {filters.map((f) => {
+              const active = filter === f.value
+              return (
                 <TouchableOpacity
                   key={f.value}
-                  onPress={() => setRecurringTypeFilter(f.value)}
+                  activeOpacity={0.75}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setFilter(f.value)}
                   style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
-                    borderRadius: 999,
-                    backgroundColor: recurringTypeFilter === f.value ? colors.primary : colors.surfaceInset,
-                    borderWidth: 1,
-                    borderColor: recurringTypeFilter === f.value ? colors.primary : colors.border,
+                    minHeight: 36,
+                    justifyContent: "center",
+                    borderBottomWidth: 1,
+                    borderBottomColor: active ? colors.text : "transparent",
+                    paddingBottom: 2,
                   }}
                 >
                   <Text
                     style={{
-                      fontSize: 11,
-                      fontWeight: "600",
-                      color: recurringTypeFilter === f.value ? colors.primaryForeground : colors.mutedText,
+                      fontSize: 13,
+                      fontWeight: active ? "500" : "400",
+                      color: active ? colors.text : colors.subtleText,
                     }}
                   >
                     {f.label}
                   </Text>
                 </TouchableOpacity>
-              ))}
-            </ScrollView>
+              )
+            })}
+          </ScrollView>
+        </View>
 
-            {/* Recurring list */}
-            {recurringTransactions === undefined ? (
-              <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 20 }} />
-            ) : filteredRecurring.length === 0 ? (
-              <Surface style={{ padding: 24, alignItems: "center", gap: 8 }}>
-                <View
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 999,
-                    backgroundColor: colors.surfaceInset,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <RefreshCw size={18} color={colors.mutedText} />
-                </View>
-                <Text style={{ fontSize: 14, fontWeight: "500", color: colors.text }}>
-                  {hasRecurringFilter ? "No matching rules" : "No recurring rules"}
-                </Text>
-                <Text style={{ fontSize: 12, color: colors.mutedText, textAlign: "center" }}>
-                  {hasRecurringFilter
-                    ? "Try a different search or filter"
-                    : "Automate repeating expenses, income, and transfers."}
-                </Text>
-                {!hasRecurringFilter ? (
-                  <Button
-                    size="sm"
-                    onPress={openNewRecurring}
-                    style={{ marginTop: 6 }}
-                    icon={<Plus size={14} color={colors.primaryForeground} />}
+        {isRecurring ? (
+          recurringTransactions === undefined ? (
+            <ActivityIndicator size="small" color={colors.mutedText} style={{ marginTop: 20 }} />
+          ) : filteredRecurring.length === 0 ? (
+            <Text style={{ fontSize: 13, color: colors.mutedText, paddingVertical: 20 }}>
+              No recurring rules
+            </Text>
+          ) : (
+            <View>
+              {filteredRecurring.map((rule) => {
+                const meta = financeCategoryMeta(rule.category)
+                const convertedAmount = convertCurrency(
+                  rule.amount,
+                  rule.currency,
+                  primaryCurrency,
+                  rates
+                )
+                const fromName = accountName(rule.accountId)
+                const toName = accountName(rule.toAccountId)
+                const accountText =
+                  rule.type === "transfer" && fromName && toName
+                    ? `${fromName} to ${toName}`
+                    : fromName || meta.label
+
+                return (
+                  <TouchableOpacity
+                    key={rule._id}
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      setEditingRecurring(rule)
+                      setRecurringSheetOpen(true)
+                    }}
+                    style={{
+                      minHeight: 56,
+                      paddingVertical: 12,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                      borderBottomWidth: 1,
+                      borderBottomColor: colors.borderLight,
+                      opacity: rule.isActive ? 1 : 0.65,
+                    }}
                   >
-                    New Rule
-                  </Button>
-                ) : null}
-              </Surface>
-            ) : (
-              <Surface style={{ padding: 0 }}>
-                {filteredRecurring.map((rule, index) => {
-                  const meta = financeCategoryMeta(rule.category)
-                  const convertedAmount = convertCurrency(
-                    rule.amount,
-                    rule.currency,
-                    primaryCurrency,
-                    rates
-                  )
-                  const accountLabel =
-                    rule.type === "transfer"
-                      ? `${accountName(rule.accountId) || "Account"} -> ${accountName(rule.toAccountId) || "Account"}`
-                      : accountName(rule.accountId) || "Unassigned"
-
-                  return (
-                    <View
-                      key={rule._id}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        padding: 12,
-                        gap: 10,
-                        borderTopWidth: index > 0 ? 1 : 0,
-                        borderTopColor: colors.borderLight,
-                        opacity: rule.isActive ? 1 : 0.6,
-                      }}
-                    >
-                      <View
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text
+                        numberOfLines={1}
+                        style={{ fontSize: 14, color: colors.text }}
+                      >
+                        {rule.name}
+                      </Text>
+                      <Text
+                        numberOfLines={1}
                         style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 999,
-                          backgroundColor: colors.surfaceInset,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          alignItems: "center",
-                          justifyContent: "center",
+                          fontSize: 12,
+                          color: colors.subtleText,
+                          fontVariant: ["tabular-nums"],
                         }}
                       >
-                        <DynamicIcon
-                          name={rule.icon || meta.icon}
-                          size={15}
-                          color={colors.mutedText}
-                        />
-                      </View>
+                        {formatFrequencyLabel(rule.frequency)}, {accountText}, {rule.isActive ? "Active" : "Paused"}
+                      </Text>
+                    </View>
 
-                      <View style={{ flex: 1, gap: 4 }}>
-                        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-                          <Text
-                            numberOfLines={1}
-                            style={{ fontSize: 13, fontWeight: "500", color: colors.text, flexShrink: 1 }}
-                          >
-                            {rule.name}
+                    <View style={{ alignItems: "flex-end", gap: 4 }}>
+                      <Numeral
+                        style={{
+                          fontSize: 13,
+                          color:
+                            rule.type === "income"
+                              ? colors.positive
+                              : rule.type === "transfer"
+                              ? colors.mutedText
+                              : colors.text,
+                        }}
+                      >
+                        {rule.type === "income" ? "+" : rule.type === "expense" ? "-" : ""}
+                        {formatCurrencyAmount(convertedAmount, primaryCurrency)}
+                      </Numeral>
+                      <View style={{ flexDirection: "row", gap: 14 }}>
+                        <TouchableOpacity
+                          onPress={() => handleToggleActive(rule)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <Text style={{ fontSize: 12, color: colors.mutedText }}>
+                            {rule.isActive ? "Pause" : "Resume"}
                           </Text>
-                          <View
-                            style={{
-                              backgroundColor: colors.surfaceInset,
-                              borderWidth: 1,
-                              borderColor: colors.border,
-                              paddingHorizontal: 6,
-                              paddingVertical: 2,
-                              borderRadius: 999,
-                            }}
-                          >
-                            <Text style={{ fontSize: 10, fontWeight: "500", color: colors.mutedText }}>
-                              {formatFrequencyLabel(rule.frequency)}
-                            </Text>
-                          </View>
-                          <TouchableOpacity
-                            onPress={() => handleToggleActive(rule)}
-                            accessibilityRole="button"
-                            accessibilityLabel={rule.isActive ? "Pause recurring rule" : "Activate recurring rule"}
-                            style={{
-                              flexDirection: "row",
-                              alignItems: "center",
-                              gap: 4,
-                              paddingHorizontal: 7,
-                              paddingVertical: 2,
-                              borderRadius: 999,
-                              borderWidth: 1,
-                              backgroundColor: rule.isActive
-                                ? colors.emeraldBackground
-                                : colors.surfaceInset,
-                              borderColor: rule.isActive
-                                ? colors.emerald
-                                : colors.border,
-                            }}
-                          >
-                            <View
-                              style={{
-                                width: 5,
-                                height: 5,
-                                borderRadius: 999,
-                                backgroundColor: rule.isActive
-                                  ? colors.emerald
-                                  : colors.mutedText,
-                              }}
-                            />
-                            <Text
-                              style={{
-                                fontSize: 10,
-                                fontWeight: "600",
-                                color: rule.isActive
-                                  ? colors.emerald
-                                  : colors.mutedText,
-                              }}
-                            >
-                              {rule.isActive ? "Active" : "Paused"}
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => handleDeleteRecurring(rule)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <Text style={{ fontSize: 12, color: colors.negative }}>
+                            Delete
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                )
+              })}
+            </View>
+          )
+        ) : transactions === undefined ? (
+          <ActivityIndicator size="small" color={colors.mutedText} style={{ marginTop: 20 }} />
+        ) : filtered.length === 0 ? (
+          <Text style={{ fontSize: 13, color: colors.mutedText, paddingVertical: 20 }}>
+            No matching entries
+          </Text>
+        ) : (
+          <View>
+            {grouped.map(([date, items]) => (
+              <View key={date}>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    color: colors.subtleText,
+                    fontVariant: ["tabular-nums"],
+                    paddingTop: 18,
+                    paddingBottom: 6,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.borderLight,
+                  }}
+                >
+                  {date}
+                </Text>
 
+                {items.map((t) => {
+                  const meta = financeCategoryMeta(t.category)
+                  const fromName = accountName(t.accountId)
+                  const toName = accountName(t.toAccountId)
+                  const title =
+                    t.type === "transfer"
+                      ? fromName && toName
+                        ? `${fromName} to ${toName}`
+                        : "Transfer"
+                      : t.note || meta.label
+                  const sub =
+                    t.type === "transfer"
+                      ? meta.label
+                      : fromName
+                      ? `${meta.label}, ${fromName}`
+                      : meta.label
+
+                  return (
+                    <TouchableOpacity
+                      key={t._id}
+                      activeOpacity={0.75}
+                      onPress={() => openEdit(t)}
+                      style={{
+                        minHeight: 54,
+                        paddingVertical: 12,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        borderBottomWidth: 1,
+                        borderBottomColor: colors.borderLight,
+                      }}
+                    >
+                      <View style={{ flex: 1, gap: 2 }}>
                         <Text
                           numberOfLines={1}
-                          style={{
-                            fontSize: 11,
-                            color: colors.mutedText,
-                            fontVariant: ["tabular-nums"],
-                          }}
+                          style={{ fontSize: 14, color: colors.text }}
                         >
-                          {meta.label} · {accountLabel} · Next {rule.nextDueDate}
+                          {title}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={{ fontSize: 12, color: colors.subtleText }}
+                        >
+                          {sub}
                         </Text>
                       </View>
 
-                      <View style={{ alignItems: "flex-end" }}>
+                      <View style={{ alignItems: "flex-end", gap: 2 }}>
                         <Numeral
                           style={{
                             fontSize: 13,
                             color:
-                              rule.type === "income"
+                              t.type === "income"
                                 ? colors.positive
-                                : rule.type === "transfer"
-                                  ? colors.mutedText
-                                  : colors.text,
+                                : t.type === "transfer"
+                                ? colors.mutedText
+                                : colors.text,
                           }}
                         >
-                          {rule.type === "income"
-                            ? "+"
-                            : rule.type === "expense"
-                              ? "-"
-                              : ""}
-                          {formatCurrencyAmount(convertedAmount, primaryCurrency)}
+                          {t.type === "income" ? "+" : t.type === "expense" ? "-" : ""}
+                          {formatCurrencyAmount(
+                            convertCurrency(t.amount, t.currency, primaryCurrency, rates),
+                            primaryCurrency
+                          )}
                         </Numeral>
-                        {rule.currency !== primaryCurrency ? (
+                        {t.currency !== primaryCurrency ? (
                           <Text
                             style={{
-                              fontSize: 10,
-                              color: colors.mutedText,
+                              fontSize: 11,
+                              color: colors.subtleText,
                               fontVariant: ["tabular-nums"],
                             }}
                           >
-                            {rule.amount} {rule.currency}
+                            {t.amount} {t.currency}
                           </Text>
                         ) : null}
                       </View>
-
-                      <TouchableOpacity
-                        onPress={() => openEditRecurring(rule)}
-                        accessibilityRole="button"
-                        accessibilityLabel="Edit recurring rule"
-                        style={{ padding: 4 }}
-                      >
-                        <Pencil size={14} color={colors.mutedText} />
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => handleDeleteRecurring(rule)}
-                        accessibilityRole="button"
-                        accessibilityLabel="Delete recurring rule"
-                        style={{ padding: 4 }}
-                      >
-                        <Trash2 size={14} color={colors.mutedText} />
-                      </TouchableOpacity>
-                    </View>
+                    </TouchableOpacity>
                   )
                 })}
-              </Surface>
-            )}
-          </>
+              </View>
+            ))}
+          </View>
         )}
       </ScrollView>
 
@@ -985,17 +633,16 @@ export default function TransactionsScreen() {
         editing={editingRecurring}
       />
 
-      {/* Edit sheet */}
       <Modal
         visible={!!editing}
         transparent
-        animationType="slide"
+        animationType="fade"
         onRequestClose={() => setEditing(null)}
       >
         <View
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.6)",
+            backgroundColor: "rgba(10,10,15,0.72)",
             justifyContent: "flex-end",
           }}
         >
@@ -1009,130 +656,130 @@ export default function TransactionsScreen() {
               backgroundColor: colors.card,
               borderTopWidth: 1,
               borderColor: colors.border,
-              borderTopLeftRadius: 28,
-              borderTopRightRadius: 28,
+              borderTopLeftRadius: Radii.overlay,
+              borderTopRightRadius: Radii.overlay,
               padding: 20,
-              gap: 14,
+              gap: 16,
               paddingBottom: 32,
             }}
           >
-            <Text style={{ fontSize: 18, fontWeight: "600", letterSpacing: -0.4, color: colors.text }}>
-              Edit transaction
-            </Text>
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.4, textTransform: "uppercase", color: colors.mutedText }}>AMOUNT</Text>
-                <TextInput
-                  value={editAmount}
-                  onChangeText={setEditAmount}
-                  keyboardType="numeric"
-                  style={{
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 14,
-                    paddingHorizontal: 12,
-                    paddingVertical: 10,
-                    fontSize: 14,
-                    color: colors.text,
-                    backgroundColor: colors.surfaceInset,
-                  }}
-                />
-              </View>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.4, textTransform: "uppercase", color: colors.mutedText }}>DATE</Text>
-                <TextInput
-                  value={editDate}
-                  onChangeText={setEditDate}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={colors.mutedText}
-                  style={{
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 14,
-                    paddingHorizontal: 12,
-                    paddingVertical: 10,
-                    fontSize: 14,
-                    color: colors.text,
-                    backgroundColor: colors.surfaceInset,
-                  }}
-                />
-              </View>
-            </View>
-            <View style={{ gap: 4 }}>
-              <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.4, textTransform: "uppercase", color: colors.mutedText }}>CATEGORY</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                {financeCategories.map((c) => (
-                  <TouchableOpacity
-                    key={c.value}
-                    onPress={() => setEditCategory(c.value)}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: 999,
-                      backgroundColor: editCategory === c.value ? colors.primary : colors.surfaceInset,
-                      borderWidth: 1,
-                      borderColor: editCategory === c.value ? colors.primary : colors.border,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: "600",
-                        color: editCategory === c.value ? colors.primaryForeground : colors.mutedText,
-                      }}
-                    >
-                      {c.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-            <View style={{ gap: 4 }}>
-              <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 1.4, textTransform: "uppercase", color: colors.mutedText }}>NOTE</Text>
-              <TextInput
-                value={editNote}
-                onChangeText={setEditNote}
-                placeholder="Optional note"
-                placeholderTextColor={colors.mutedText}
-                style={{
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 14,
-                  paddingHorizontal: 12,
-                  paddingVertical: 10,
-                  fontSize: 14,
-                  color: colors.text,
-                  backgroundColor: colors.surfaceInset,
-                }}
-              />
-            </View>
-            <View style={{ flexDirection: "row", gap: 10 }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <Text style={{ fontSize: 15, fontWeight: "500", color: colors.text }}>
+                Edit entry
+              </Text>
               <TouchableOpacity
                 onPress={() => setEditing(null)}
+                accessibilityLabel="Close dialog"
                 style={{
-                  flex: 1,
-                  paddingVertical: 12,
-                  borderRadius: 999,
-                  backgroundColor: colors.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: colors.border,
+                  width: 44,
+                  height: 44,
                   alignItems: "center",
+                  justifyContent: "center",
+                  marginRight: -10,
                 }}
               >
-                <Text style={{ fontSize: 13, fontWeight: "500", color: colors.text }}>Cancel</Text>
+                <X size={16} color={colors.mutedText} />
               </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleSaveEdit}
-                style={{
-                  flex: 1,
-                  paddingVertical: 12,
-                  borderRadius: 999,
-                  backgroundColor: colors.primary,
-                  alignItems: "center",
-                }}
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <Input
+                label="Amount"
+                value={editAmount}
+                onChangeText={setEditAmount}
+                keyboardType="numeric"
+                style={Type.numeral}
+                containerStyle={{ flex: 1 }}
+              />
+              <Input
+                label="Date"
+                value={editDate}
+                onChangeText={setEditDate}
+                placeholder="YYYY-MM-DD"
+                style={Type.numeral}
+                containerStyle={{ flex: 1 }}
+              />
+            </View>
+
+            <View style={{ gap: 8 }}>
+              <Text style={Type.label}>
+                <Text style={{ color: colors.mutedText }}>Category</Text>
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 8 }}
               >
-                <Text style={{ fontSize: 13, fontWeight: "500", color: colors.primaryForeground }}>Save</Text>
-              </TouchableOpacity>
+                {financeCategories.map((c) => {
+                  const active = editCategory === c.value
+                  return (
+                    <TouchableOpacity
+                      key={c.value}
+                      onPress={() => setEditCategory(c.value)}
+                      style={{
+                        minHeight: 36,
+                        justifyContent: "center",
+                        paddingHorizontal: 12,
+                        borderRadius: Radii.control,
+                        backgroundColor: active ? colors.surfaceHover : colors.well,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: active ? "500" : "400",
+                          color: active ? colors.text : colors.mutedText,
+                        }}
+                      >
+                        {c.label}
+                      </Text>
+                    </TouchableOpacity>
+                  )
+                })}
+              </ScrollView>
+            </View>
+
+            <Input
+              label="Note"
+              value={editNote}
+              onChangeText={setEditNote}
+              placeholder="Optional note"
+            />
+
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                paddingTop: 4,
+              }}
+            >
+              {editing ? (
+                <TouchableOpacity
+                  onPress={() => handleDelete(editing)}
+                  style={{ minHeight: 44, justifyContent: "center", paddingRight: 12 }}
+                >
+                  <Text style={{ fontSize: 12, color: colors.negative }}>
+                    Delete
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <View />
+              )}
+
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <Button variant="ghost" onPress={() => setEditing(null)}>
+                  Cancel
+                </Button>
+                <Button onPress={handleSaveEdit}>Save</Button>
+              </View>
             </View>
           </View>
         </View>

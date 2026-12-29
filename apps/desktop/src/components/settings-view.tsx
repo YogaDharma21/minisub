@@ -2,25 +2,8 @@ import { useState, useRef } from "react"
 import { useQuery, useMutation } from "convex/react"
 import { useAuth, useClerk, useUser } from "@clerk/clerk-react"
 import { api } from "@/convex/_generated/api"
-import {
-  Download,
-  Upload,
-  Info,
-  Trash2,
-  FileJson,
-  FileSpreadsheet,
-  CreditCard,
-  Moon,
-  Sun,
-  Globe,
-  Bell,
-  Target,
-  ShieldCheck,
-  LogOut,
-} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Separator } from "@/components/ui/separator"
 import {
   Dialog,
   DialogContent,
@@ -28,10 +11,14 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog"
-import { useTheme } from "@/components/theme-provider"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
-import { currencies, getSymbol } from "@/lib/constants"
-import { exportSubscriptionsToCSV, parseCSVToSubscriptions, exportTransactionsToCSV } from "@/lib/csv"
+import { currencies } from "@/lib/constants"
+import { formatCurrencyAmount } from "@/lib/currency"
+import {
+  exportSubscriptionsToCSV,
+  parseCSVToSubscriptions,
+  exportTransactionsToCSV,
+} from "@/lib/csv"
 import { sendDesktopNotification, requestWebPushPermission } from "@/lib/notifications"
 import { toast } from "sonner"
 
@@ -40,7 +27,6 @@ interface SettingsViewProps {
 }
 
 export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
-  const { theme, setTheme, resolvedTheme } = useTheme()
   const { isSignedIn } = useAuth()
   const { user } = useUser()
   const { signOut } = useClerk()
@@ -53,12 +39,17 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
   const accounts = useQuery(api.accounts.list, isSignedIn ? { includeArchived: true } : "skip")
   const transactions = useQuery(api.transactions.list, isSignedIn ? {} : "skip")
   const budgets = useQuery(api.budgets.list, isSignedIn ? {} : "skip")
+  const paymentMethods = useQuery(api.paymentMethods.list, isSignedIn ? {} : "skip")
 
   const removeAll = useMutation(api.subscriptions.removeAll)
   const removeAllFinance = useMutation(api.transactions.removeAll)
   const restoreSubscriptions = useMutation(api.subscriptions.restoreAll)
   const restorePayments = useMutation(api.payments.restoreAll)
 
+  const [capOpen, setCapOpen] = useState(false)
+  const [remindersOpen, setRemindersOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [restoreConfirm, setRestoreConfirm] = useState(false)
@@ -67,34 +58,47 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
     payments?: Array<Record<string, unknown>>
   } | null>(null)
 
-  const [budgetCap, setBudgetCap] = useState<string>(
-    userSettings?.monthlyBudgetCap !== undefined ? String(userSettings.monthlyBudgetCap) : ""
-  )
-  const [reminderDays, setReminderDays] = useState<number>(userSettings?.reminderDays ?? 3)
+  const [budgetCapDraft, setBudgetCapDraft] = useState("")
+  const reminderDays = userSettings?.reminderDays ?? 3
 
   const jsonFileInputRef = useRef<HTMLInputElement>(null)
   const csvFileInputRef = useRef<HTMLInputElement>(null)
 
-  const handleCurrencyChange = async (val: string) => {
-    await setPrimaryCurrency(val)
-    toast.success(`Primary currency set to ${val}`)
+  const handleToggleCurrency = async () => {
+    const next = primaryCurrency === "IDR" ? "USD" : "IDR"
+    await setPrimaryCurrency(next)
+    toast.success(`Currency set to ${next}`)
+  }
+
+  const openCapDialog = () => {
+    setBudgetCapDraft(
+      userSettings?.monthlyBudgetCap !== undefined ? String(userSettings.monthlyBudgetCap) : ""
+    )
+    setCapOpen(true)
   }
 
   const handleSaveBudgetCap = async () => {
-    const val = budgetCap.trim() ? parseFloat(budgetCap.trim()) : undefined
+    const trimmed = budgetCapDraft.trim()
+    const val = trimmed ? parseFloat(trimmed) : undefined
+    if (trimmed && (val === undefined || isNaN(val) || val <= 0)) {
+      toast.error("Enter a valid cap")
+      return
+    }
     try {
       await updateSettings({ monthlyBudgetCap: val })
-      toast.success(val ? `Monthly budget limit set to ${getSymbol(primaryCurrency)}${val}` : "Budget limit removed")
+      toast.success(
+        val ? `Monthly cap set to ${formatCurrencyAmount(val, primaryCurrency)}` : "Monthly cap cleared"
+      )
+      setCapOpen(false)
     } catch {
-      toast.error("Failed to update budget limit")
+      toast.error("Failed to update cap")
     }
   }
 
   const handleReminderDaysChange = async (days: number) => {
-    setReminderDays(days)
     try {
       await updateSettings({ reminderDays: days })
-      toast.success(`Reminder alert set to ${days === 0 ? "due date" : `${days} days before`}`)
+      toast.success(days === 0 ? "Reminder set to due date" : `Reminder set to ${days}d before`)
     } catch {
       toast.error("Failed to update reminder timing")
     }
@@ -102,11 +106,16 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
 
   const handleTestNotification = async () => {
     await requestWebPushPermission()
-    sendDesktopNotification("MiniSub Notification Test", "Desktop notifications are working perfectly!")
-    toast.success("Desktop notification sent!")
+    sendDesktopNotification("MiniSub Reminder", "Desktop notifications are active.")
+    toast.success("Test notification sent")
   }
 
-  const saveFileNativeOrWeb = async (content: string, defaultFilename: string, mimeType: string, extensionFilter: string) => {
+  const saveFileNativeOrWeb = async (
+    content: string,
+    defaultFilename: string,
+    mimeType: string,
+    extensionFilter: string
+  ) => {
     if (window.electronAPI?.saveFile) {
       const result = await window.electronAPI.saveFile({
         defaultFilename,
@@ -132,56 +141,29 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
 
   const handleExportCSV = async () => {
     if (!subscriptions || subscriptions.length === 0) {
-      toast.error("No subscriptions available to export")
+      toast.error("No bills to export")
       return
     }
     const csvContent = exportSubscriptionsToCSV(subscriptions)
     const date = new Date().toISOString().split("T")[0]
-    await saveFileNativeOrWeb(csvContent, `minisub-subscriptions-${date}.csv`, "text/csv;charset=utf-8;", "csv")
+    await saveFileNativeOrWeb(csvContent, `minisub-bills-${date}.csv`, "text/csv;charset=utf-8;", "csv")
+    setExportOpen(false)
   }
 
-  const handleExportJSON = async () => {
-    if (!subscriptions || subscriptions.length === 0) {
-      toast.error("No subscriptions available to export")
+  const handleExportTransactionsCSV = async () => {
+    if (!transactions || transactions.length === 0) {
+      toast.error("No entries to export")
       return
     }
-    const data = subscriptions.map((s: {
-      name: string
-      icon: string
-      color?: string
-      price: number
-      currency: string
-      cycle: string
-      category: string
-      startDate?: string
-      nextBilling: string
-      isActive?: boolean
-      isTrial?: boolean
-      trialEndDate?: string
-      cancelUrl?: string
-      isShared?: boolean
-      totalPlanPrice?: number
-      totalMembers?: number
-    }) => ({
-      name: s.name,
-      icon: s.icon,
-      color: s.color,
-      price: s.price,
-      currency: s.currency,
-      cycle: s.cycle,
-      category: s.category,
-      startDate: s.startDate,
-      nextBilling: s.nextBilling,
-      isActive: s.isActive,
-      isTrial: s.isTrial,
-      trialEndDate: s.trialEndDate,
-      cancelUrl: s.cancelUrl,
-      isShared: s.isShared,
-      totalPlanPrice: s.totalPlanPrice,
-      totalMembers: s.totalMembers,
-    }))
+    const csvContent = exportTransactionsToCSV(transactions)
     const date = new Date().toISOString().split("T")[0]
-    await saveFileNativeOrWeb(JSON.stringify({ subscriptions: data }, null, 2), `minisub-export-${date}.json`, "application/json", "json")
+    await saveFileNativeOrWeb(
+      csvContent,
+      `minisub-ledger-${date}.csv`,
+      "text/csv;charset=utf-8;",
+      "csv"
+    )
+    setExportOpen(false)
   }
 
   const handleBackup = async () => {
@@ -189,24 +171,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
     const data = {
       version: 2,
       exportDate: new Date().toISOString(),
-      subscriptions: subscriptions.map((s: {
-        name: string
-        icon: string
-        color?: string
-        price: number
-        currency: string
-        cycle: string
-        category: string
-        startDate?: string
-        nextBilling: string
-        isActive?: boolean
-        isTrial?: boolean
-        trialEndDate?: string
-        cancelUrl?: string
-        isShared?: boolean
-        totalPlanPrice?: number
-        totalMembers?: number
-      }) => ({
+      subscriptions: subscriptions.map((s) => ({
         name: s.name,
         icon: s.icon,
         color: s.color,
@@ -224,15 +189,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
         totalPlanPrice: s.totalPlanPrice,
         totalMembers: s.totalMembers,
       })),
-      payments: (payments || []).map((p: {
-        name: string
-        icon: string
-        color?: string
-        amount: number
-        currency: string
-        category: string
-        date: string
-      }) => ({
+      payments: (payments || []).map((p) => ({
         name: p.name,
         icon: p.icon,
         color: p.color,
@@ -241,15 +198,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
         category: p.category,
         date: p.date,
       })),
-      accounts: (accounts || []).map((a: {
-        name: string
-        type: string
-        balance: number
-        currency: string
-        icon: string
-        color: string
-        last4?: string
-      }) => ({
+      accounts: (accounts || []).map((a) => ({
         name: a.name,
         type: a.type,
         balance: a.balance,
@@ -258,16 +207,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
         color: a.color,
         last4: a.last4,
       })),
-      transactions: (transactions || []).map((t: {
-        type: string
-        amount: number
-        currency: string
-        category: string
-        date: string
-        note?: string
-        icon?: string
-        color?: string
-      }) => ({
+      transactions: (transactions || []).map((t) => ({
         type: t.type,
         amount: t.amount,
         currency: t.currency,
@@ -277,12 +217,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
         icon: t.icon,
         color: t.color,
       })),
-      budgets: (budgets || []).map((b: {
-        category: string
-        amount: number
-        currency: string
-        month: string
-      }) => ({
+      budgets: (budgets || []).map((b) => ({
         category: b.category,
         amount: b.amount,
         currency: b.currency,
@@ -290,20 +225,17 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
       })),
     }
     const date = new Date().toISOString().split("T")[0]
-    await saveFileNativeOrWeb(JSON.stringify(data, null, 2), `minisub-backup-${date}.json`, "application/json", "json")
-  }
-
-  const handleExportTransactionsCSV = async () => {
-    if (!transactions || transactions.length === 0) {
-      toast.error("No transactions available to export")
-      return
-    }
-    const csvContent = exportTransactionsToCSV(transactions)
-    const date = new Date().toISOString().split("T")[0]
-    await saveFileNativeOrWeb(csvContent, `minisub-transactions-${date}.csv`, "text/csv;charset=utf-8;", "csv")
+    await saveFileNativeOrWeb(
+      JSON.stringify(data, null, 2),
+      `minisub-backup-${date}.json`,
+      "application/json",
+      "json"
+    )
+    setExportOpen(false)
   }
 
   const handleOpenJsonFile = async () => {
+    setImportOpen(false)
     if (window.electronAPI?.openFile) {
       const result = await window.electronAPI.openFile({
         filters: [{ name: "JSON Files", extensions: ["json"] }],
@@ -315,7 +247,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
             setRestoreData(data)
             setRestoreConfirm(true)
           } else {
-            toast.error("Invalid backup file structure")
+            toast.error("Invalid backup structure")
           }
         } catch {
           toast.error("Failed to parse JSON file")
@@ -323,11 +255,11 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
       }
       return
     }
-
     jsonFileInputRef.current?.click()
   }
 
   const handleOpenCsvFile = async () => {
+    setImportOpen(false)
     if (window.electronAPI?.openFile) {
       const result = await window.electronAPI.openFile({
         filters: [{ name: "CSV Files", extensions: ["csv"] }],
@@ -339,7 +271,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
             setRestoreData({ subscriptions: parsedRows as never[] })
             setRestoreConfirm(true)
           } else {
-            toast.error("No valid subscription rows found in CSV")
+            toast.error("No valid rows found")
           }
         } catch {
           toast.error("Failed to parse CSV file")
@@ -347,7 +279,6 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
       }
       return
     }
-
     csvFileInputRef.current?.click()
   }
 
@@ -362,7 +293,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
           setRestoreData(data)
           setRestoreConfirm(true)
         } else {
-          toast.error("Invalid backup file structure")
+          toast.error("Invalid backup structure")
         }
       } catch {
         toast.error("Failed to parse JSON file")
@@ -383,7 +314,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
           setRestoreData({ subscriptions: parsedRows as never[] })
           setRestoreConfirm(true)
         } else {
-          toast.error("No valid subscription rows found in CSV")
+          toast.error("No valid rows found")
         }
       } catch {
         toast.error("Failed to parse CSV file")
@@ -402,7 +333,7 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
       }
       setRestoreConfirm(false)
       setRestoreData(null)
-      toast.success(`Successfully restored ${restoreData.subscriptions.length} subscriptions!`)
+      toast.success(`Restored ${restoreData.subscriptions.length} bills`)
     } catch {
       toast.error("Failed to restore data")
     }
@@ -413,14 +344,20 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
       await removeAllFinance()
       await removeAll()
       setDeleteConfirm(false)
-      toast.success("All finance data deleted")
+      toast.success("All data deleted")
     } catch {
       toast.error("Failed to delete data")
     }
   }
 
+  const email = user?.primaryEmailAddress?.emailAddress || ""
+  const capLabel =
+    userSettings?.monthlyBudgetCap && userSettings.monthlyBudgetCap > 0
+      ? formatCurrencyAmount(userSettings.monthlyBudgetCap, primaryCurrency)
+      : "None"
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-16">
+    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-8 pb-16">
       <input
         ref={jsonFileInputRef}
         type="file"
@@ -436,400 +373,265 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
         onChange={handleCsvFileInput}
       />
 
-      <div className="px-1 pb-1">
-        <p className="label">Preferences</p>
-        <h1 className="page-title mt-2">Settings</h1>
+      <h1 className="page-title">Settings</h1>
+
+      <div className="flex flex-col">
+        <button
+          type="button"
+          onClick={handleToggleCurrency}
+          className="zen-row zen-row-hover cursor-pointer"
+        >
+          <span className="text-[14px] text-[var(--fg)]">Currency</span>
+          <span className="mono text-[13px] text-[var(--fg-muted)]">{primaryCurrency}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={openCapDialog}
+          className="zen-row zen-row-hover cursor-pointer"
+        >
+          <span className="text-[14px] text-[var(--fg)]">Monthly cap</span>
+          <span className="mono text-[13px] text-[var(--fg-muted)]">{capLabel}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setRemindersOpen(true)}
+          className="zen-row zen-row-hover cursor-pointer"
+        >
+          <span className="text-[14px] text-[var(--fg)]">Reminders</span>
+          <span className="mono text-[13px] text-[var(--fg-muted)]">
+            {reminderDays === 0 ? "Same day" : `${reminderDays}d before`}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenPaymentMethods}
+          className="zen-row zen-row-hover cursor-pointer"
+        >
+          <span className="text-[14px] text-[var(--fg)]">Cards</span>
+          <span className="mono text-[13px] text-[var(--fg-muted)]">
+            {paymentMethods?.length ?? 0}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setExportOpen(true)}
+          className="zen-row zen-row-hover cursor-pointer"
+        >
+          <span className="text-[14px] text-[var(--fg)]">Export</span>
+          <span className="text-[13px] text-[var(--fg-muted)]">CSV or JSON</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setImportOpen(true)}
+          className="zen-row zen-row-hover cursor-pointer"
+        >
+          <span className="text-[14px] text-[var(--fg)]">Import</span>
+          <span className="text-[13px] text-[var(--fg-muted)]">Restore backup</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAboutOpen(true)}
+          className="zen-row zen-row-hover cursor-pointer"
+        >
+          <span className="text-[14px] text-[var(--fg)]">About</span>
+          <span className="mono text-[13px] text-[var(--fg-muted)]">0.0.1</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => signOut()}
+          className="zen-row zen-row-hover cursor-pointer"
+        >
+          <span className="text-[14px] text-[var(--fg)]">Sign out</span>
+          <span className="truncate text-[12px] text-[var(--fg-subtle)]">{email}</span>
+        </button>
+
+        <div className="zen-row">
+          {deleteConfirm ? (
+            <>
+              <span className="text-[13px] text-[var(--err)]">Delete all data?</span>
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={handleDeleteAll}
+                  className="cursor-pointer text-[12px] font-medium text-[var(--err)] hover:opacity-80"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirm(false)}
+                  className="cursor-pointer text-[12px] text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setDeleteConfirm(true)}
+              className="cursor-pointer text-[13px] text-[var(--err)] hover:opacity-80"
+            >
+              Delete data
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* User Profile Card */}
-      {user && (
-        <div className="surface flex items-center justify-between p-4">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="surface-inset flex size-11 shrink-0 items-center justify-center rounded-full text-[15px] font-medium text-foreground">
-              {(user.fullName || user.primaryEmailAddress?.emailAddress || "U").charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-sm font-medium text-foreground truncate">
-                {user.fullName || "MiniSub User"}
-              </h2>
-              <p className="text-xs text-muted-foreground truncate">
-                {user.primaryEmailAddress?.emailAddress}
-              </p>
-            </div>
-          </div>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => signOut()}
-            className="text-xs font-medium gap-1.5 hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 cursor-pointer shrink-0"
-          >
-            <LogOut className="size-3.5" />
-            <span>Sign Out</span>
-          </Button>
-        </div>
-      )}
-
-      {/* Category: GENERAL & PREFERENCES */}
-      <div className="space-y-2">
-        <h3 className="label px-1">
-          General & Preferences
-        </h3>
-
-        <div className="surface space-y-5 p-5">
-          {/* Theme Preference */}
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                {resolvedTheme === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}
-                <span>Theme Appearance</span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Select dark, light, or system sync (Hotkey: &apos;D&apos;)
-              </p>
-            </div>
-
-            <div className="flex rounded-full border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] p-0.5 text-[11px] font-medium">
-              <button
-                onClick={() => setTheme("light")}
-                className={`rounded-full px-3 py-1 transition-all cursor-pointer ${
-                  theme === "light" ? "bg-foreground text-background" : "text-muted-foreground"
-                }`}
-              >
-                Light
-              </button>
-              <button
-                onClick={() => setTheme("dark")}
-                className={`rounded-full px-3 py-1 transition-all cursor-pointer ${
-                  theme === "dark" ? "bg-foreground text-background" : "text-muted-foreground"
-                }`}
-              >
-                Dark
-              </button>
-              <button
-                onClick={() => setTheme("system")}
-                className={`rounded-full px-3 py-1 transition-all cursor-pointer ${
-                  theme === "system" ? "bg-foreground text-background" : "text-muted-foreground"
-                }`}
-              >
-                System
-              </button>
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Primary Currency */}
-          <div className="flex items-center justify-between gap-4">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <Globe className="size-4 text-primary" />
-                <span>Primary Currency</span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Used to normalize and convert all subscription totals
-              </p>
-            </div>
-
-            <select
-              value={primaryCurrency}
-              onChange={(e) => handleCurrencyChange(e.target.value)}
-              className="flex h-10 w-44 rounded-xl border border-border bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] px-3 text-xs font-medium"
-            >
+      <Dialog open={capOpen} onOpenChange={setCapOpen}>
+        <DialogContent className="max-w-sm" onClose={() => setCapOpen(false)}>
+          <DialogHeader>
+            <DialogTitle>Monthly cap</DialogTitle>
+            <DialogDescription>
+              Currency {primaryCurrency}. Leave blank to clear.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-4">
               {currencies.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label} ({c.value})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <Separator />
-
-          {/* Monthly Budget Cap */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2 text-sm font-medium">
-                  <Target className="size-4 text-primary" />
-                  <span>Monthly Budget Limit</span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Set a spending cap to receive alerts when subscriptions exceed your budget
-                </p>
-              </div>
-            </div>
-
-            <div className="flex gap-2 max-w-sm">
-              <Input
-                type="number"
-                placeholder={`e.g. 50 (${primaryCurrency})`}
-                value={budgetCap}
-                onChange={(e) => setBudgetCap(e.target.value)}
-                className="text-xs"
-              />
-              <Button onClick={handleSaveBudgetCap} size="sm" className="cursor-pointer text-xs shrink-0">
-                Save Limit
-              </Button>
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Notifications & Reminders */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2 text-sm font-medium">
-                  <Bell className="size-4 text-primary" />
-                  <span>Renewal & Trial Reminder Timing</span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  When to trigger desktop alerts before upcoming renewal dates
-                </p>
-              </div>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleTestNotification}
-                className="text-xs cursor-pointer h-8"
-              >
-                Test Alert
-              </Button>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2 max-w-md">
-              {[
-                { label: "Same day", value: 0 },
-                { label: "1 day before", value: 1 },
-                { label: "3 days before", value: 3 },
-                { label: "7 days before", value: 7 },
-              ].map((opt) => (
                 <button
-                  key={opt.value}
-                  onClick={() => handleReminderDaysChange(opt.value)}
-                  className={`rounded-xl border px-2 py-2 text-center text-xs transition-all cursor-pointer ${
-                    reminderDays === opt.value
-                      ? "border-foreground bg-foreground text-background font-medium"
-                      : "border-border bg-muted/40 hover:bg-muted"
-                  }`}
+                  key={c.value}
+                  type="button"
+                  onClick={() => setPrimaryCurrency(c.value)}
+                  aria-pressed={primaryCurrency === c.value}
+                  className="inline-tab mono"
                 >
-                  {opt.label}
+                  {c.value}
                 </button>
               ))}
             </div>
-          </div>
-
-          <Separator />
-
-          {/* Card Vault Quick Access */}
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <CreditCard className="size-4 text-primary" />
-                <span>Payment Methods & Card Vault</span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Manage connected credit cards, spend breakdown & expiry tracking
-              </p>
+            <Input
+              type="text"
+              inputMode="decimal"
+              placeholder="4500000"
+              value={budgetCapDraft}
+              onChange={(e) => setBudgetCapDraft(e.target.value)}
+              className="mono"
+              autoFocus
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setCapOpen(false)}>
+                Cancel
+              </Button>
+              <Button size="sm" onClick={handleSaveBudgetCap}>
+                Save
+              </Button>
             </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onOpenPaymentMethods}
-              className="cursor-pointer text-xs"
-            >
-              Manage Cards
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Category: DATA & BACKUP */}
-      <div className="space-y-2">
-        <h3 className="label px-1">
-          Data & Backup
-        </h3>
-
-        <div className="surface space-y-4 p-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              onClick={handleExportTransactionsCSV}
-              className="surface-inset flex items-start gap-3 p-3.5 text-left transition-colors hover:border-foreground/20 cursor-pointer"
-            >
-              <FileSpreadsheet className="size-5 text-foreground shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium text-foreground">Export Transactions CSV</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Download expenses & income for Excel and Google Sheets
-                </p>
-              </div>
-            </button>
-
-            <button
-              onClick={handleExportCSV}
-              className="surface-inset flex items-start gap-3 p-3.5 text-left transition-colors hover:border-foreground/20 cursor-pointer"
-            >
-              <FileSpreadsheet className="size-5 text-foreground shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium text-foreground">Export Subscriptions CSV</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Download spreadsheet formatted for Excel and Google Sheets
-                </p>
-              </div>
-            </button>
-
-            <button
-              onClick={handleExportJSON}
-              className="surface-inset flex items-start gap-3 p-3.5 text-left transition-colors hover:border-foreground/20 cursor-pointer"
-            >
-              <Download className="size-5 text-foreground shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium text-foreground">Export JSON</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Download raw JSON records for subscriptions
-                </p>
-              </div>
-            </button>
-
-            <button
-              onClick={handleOpenCsvFile}
-              className="surface-inset flex items-start gap-3 p-3.5 text-left transition-colors hover:border-foreground/20 cursor-pointer"
-            >
-              <Upload className="size-5 text-foreground shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium text-foreground">Import from CSV</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Upload CSV spreadsheet to batch import subscriptions
-                </p>
-              </div>
-            </button>
-
-            <button
-              onClick={handleBackup}
-              className="surface-inset flex items-start gap-3 p-3.5 text-left transition-colors hover:border-foreground/20 cursor-pointer"
-            >
-              <FileJson className="size-5 text-foreground shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium text-foreground">Full JSON Backup</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Export everything: subs, transactions, accounts, budgets
-                </p>
-              </div>
-            </button>
-
-            <button
-              onClick={handleOpenJsonFile}
-              className="surface-inset flex items-start gap-3 p-3.5 text-left transition-colors hover:border-foreground/20 cursor-pointer sm:col-span-2"
-            >
-              <Download className="size-5 text-foreground shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium text-foreground">Restore JSON Backup</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Restore subscriptions and payments from a JSON backup file
-                </p>
-              </div>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Category: ABOUT */}
-      <div className="surface overflow-hidden">
-        <button
-          onClick={() => setAboutOpen(true)}
-          className="flex w-full cursor-pointer items-center justify-between p-4 text-left transition-colors hover:bg-accent/50 dark:hover:bg-accent/40 active:bg-accent/70"
-        >
-          <div className="flex items-center gap-3.5">
-            <div className="surface-inset flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground">
-              <Info className="size-4 text-foreground/80" />
-            </div>
-            <div>
-              <div className="text-sm font-medium text-foreground">About MiniSub</div>
-              <div className="text-xs text-muted-foreground">Version 0.0.1 · Runtime & System info</div>
-            </div>
-          </div>
-          <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); setAboutOpen(true); }} className="cursor-pointer text-xs">
-            About App
-          </Button>
-        </button>
-      </div>
-
-      {/* Category: SYSTEM & DANGER ZONE */}
-      <div className="surface overflow-hidden">
-        <div className="flex items-center justify-between p-4">
-          <div className="flex items-center gap-3.5">
-            <div className="surface-inset flex size-9 shrink-0 items-center justify-center rounded-full text-negative">
-              <Trash2 className="size-4 text-destructive" />
-            </div>
-            <div>
-              <div className="text-sm font-medium text-negative">
-                Delete All Data
-              </div>
-              <div className="text-xs text-muted-foreground">
-                Permanently purge all subscriptions, history, and cards
-              </div>
-            </div>
-          </div>
-
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => setDeleteConfirm(true)}
-            className="cursor-pointer text-xs"
-          >
-            Delete All Data
-          </Button>
-        </div>
-      </div>
-
-      {/* Delete All Confirmation Dialog */}
-      <Dialog open={deleteConfirm} onOpenChange={setDeleteConfirm}>
-        <DialogContent className="max-w-sm rounded-3xl p-5" onClose={() => setDeleteConfirm(false)}>
-          <DialogHeader>
-            <DialogTitle className="text-base font-medium text-destructive">
-              Wipe All Subscription Data?
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              This action is permanent and cannot be reversed. Make sure you have exported a backup before continuing.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="mt-4 flex gap-2">
-            <Button
-              variant="outline"
-              className="flex-1 cursor-pointer text-xs"
-              onClick={() => setDeleteConfirm(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              className="flex-1 cursor-pointer text-xs"
-              onClick={handleDeleteAll}
-            >
-              Confirm Wipe
-            </Button>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Restore Confirmation Dialog */}
-      <Dialog open={restoreConfirm} onOpenChange={setRestoreConfirm}>
-        <DialogContent className="max-w-sm rounded-3xl p-5" onClose={() => setRestoreConfirm(false)}>
+      <Dialog open={remindersOpen} onOpenChange={setRemindersOpen}>
+        <DialogContent className="max-w-sm" onClose={() => setRemindersOpen(false)}>
           <DialogHeader>
-            <DialogTitle className="text-base font-medium">
-              Restore Subscriptions?
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Found {restoreData?.subscriptions?.length || 0} subscriptions ready to restore into your account.
+            <DialogTitle>Reminders</DialogTitle>
+            <DialogDescription>Alert timing before renewals</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-4">
+              {[0, 1, 3, 5, 7].map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => handleReminderDaysChange(d)}
+                  aria-pressed={reminderDays === d}
+                  className="inline-tab mono"
+                >
+                  {d === 0 ? "0d" : `${d}d`}
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-between gap-2 pt-1">
+              <Button variant="outline" size="sm" onClick={handleTestNotification}>
+                Test alert
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setRemindersOpen(false)}>
+                Done
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={exportOpen} onOpenChange={setExportOpen}>
+        <DialogContent className="max-w-sm" onClose={() => setExportOpen(false)}>
+          <DialogHeader>
+            <DialogTitle>Export</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col">
+            <button
+              type="button"
+              onClick={handleExportTransactionsCSV}
+              className="zen-row-compact zen-row-hover cursor-pointer"
+            >
+              <span>Ledger CSV</span>
+              <span className="mono text-[11px] text-[var(--fg-subtle)]">csv</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="zen-row-compact zen-row-hover cursor-pointer"
+            >
+              <span>Bills CSV</span>
+              <span className="mono text-[11px] text-[var(--fg-subtle)]">csv</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleBackup}
+              className="zen-row-compact zen-row-hover cursor-pointer border-b-0"
+            >
+              <span>Full backup JSON</span>
+              <span className="mono text-[11px] text-[var(--fg-subtle)]">json</span>
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="max-w-sm" onClose={() => setImportOpen(false)}>
+          <DialogHeader>
+            <DialogTitle>Import</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col">
+            <button
+              type="button"
+              onClick={handleOpenCsvFile}
+              className="zen-row-compact zen-row-hover cursor-pointer"
+            >
+              <span>Import bills CSV</span>
+              <span className="mono text-[11px] text-[var(--fg-subtle)]">csv</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenJsonFile}
+              className="zen-row-compact zen-row-hover cursor-pointer border-b-0"
+            >
+              <span>Restore backup JSON</span>
+              <span className="mono text-[11px] text-[var(--fg-subtle)]">json</span>
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={restoreConfirm} onOpenChange={setRestoreConfirm}>
+        <DialogContent className="max-w-sm" onClose={() => setRestoreConfirm(false)}>
+          <DialogHeader>
+            <DialogTitle>Import preview</DialogTitle>
+            <DialogDescription>
+              Found {restoreData?.subscriptions?.length || 0} bills to restore
             </DialogDescription>
           </DialogHeader>
-          <div className="mt-4 flex gap-2">
+          <div className="flex justify-end gap-2 pt-2">
             <Button
-              variant="outline"
-              className="flex-1 cursor-pointer text-xs"
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 setRestoreConfirm(false)
                 setRestoreData(null)
@@ -837,65 +639,41 @@ export function SettingsView({ onOpenPaymentMethods }: SettingsViewProps) {
             >
               Cancel
             </Button>
-            <Button
-              className="flex-1 cursor-pointer text-xs font-medium"
-              onClick={handleRestore}
-            >
-              Restore Records
+            <Button size="sm" onClick={handleRestore}>
+              Confirm restore
             </Button>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* About Dialog */}
       <Dialog open={aboutOpen} onOpenChange={setAboutOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-5" onClose={() => setAboutOpen(false)}>
+        <DialogContent className="max-w-sm" onClose={() => setAboutOpen(false)}>
           <DialogHeader>
-            <div className="flex items-center gap-2.5">
-              <img
-                src="/app-icon.png"
-                alt="MiniSub"
-                className="size-6 rounded-lg object-contain shadow-none"
-              />
-              <DialogTitle className="text-base font-medium">About MiniSub Desktop</DialogTitle>
-            </div>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Modern Subscription & Recurring Expense Tracker
-            </DialogDescription>
+            <DialogTitle>MiniSub</DialogTitle>
           </DialogHeader>
-
-          <div className="surface-inset my-3 space-y-3 p-4 text-xs">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Version</span>
-              <span className="font-medium">0.0.1</span>
+          <div className="flex flex-col">
+            <div className="zen-row-compact">
+              <span className="text-[var(--fg-muted)]">Version</span>
+              <span className="mono">0.0.1</span>
             </div>
-            <Separator />
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Runtime</span>
-              <span className="font-medium">Electron + React 19 + Vite</span>
+            <div className="zen-row-compact">
+              <span className="text-[var(--fg-muted)]">Runtime</span>
+              <span className="mono">Electron</span>
             </div>
-            <Separator />
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Backend & Realtime</span>
-              <span className="font-medium">Convex Realtime Database</span>
+            <div className="zen-row-compact">
+              <span className="text-[var(--fg-muted)]">Backend</span>
+              <span>Convex</span>
             </div>
-            <Separator />
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Authentication</span>
-              <span className="font-medium">Clerk Auth</span>
-            </div>
-            <Separator />
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Security</span>
-              <span className="font-medium flex items-center gap-1 text-foreground">
-                <ShieldCheck className="size-3.5" /> End-to-End Encrypted Sessions
-              </span>
+            <div className="zen-row-compact border-b-0">
+              <span className="text-[var(--fg-muted)]">Auth</span>
+              <span>Clerk</span>
             </div>
           </div>
-
-          <Button onClick={() => setAboutOpen(false)} className="w-full text-xs cursor-pointer">
-            Close
-          </Button>
+          <div className="flex justify-end pt-3">
+            <Button variant="ghost" size="sm" onClick={() => setAboutOpen(false)}>
+              Close
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

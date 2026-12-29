@@ -15,7 +15,7 @@ interface ThemeProviderState {
 }
 
 const initialState: ThemeProviderState = {
-  theme: "system",
+  theme: "dark",
   resolvedTheme: "dark",
   setTheme: () => null,
 }
@@ -24,81 +24,34 @@ const ThemeProviderContext = React.createContext<ThemeProviderState>(initialStat
 
 export function ThemeProvider({
   children,
-  defaultTheme = "system",
-  storageKey = "minisub_ui_theme",
+  defaultTheme = "dark",
+  storageKey = "minisub-theme",
   ...props
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = React.useState<Theme>(
-    () => (localStorage.getItem(storageKey) as Theme) || defaultTheme
-  )
-
-  const [resolvedTheme, setResolvedTheme] = React.useState<"dark" | "light">("dark")
+  const [theme, setThemeState] = React.useState<Theme>(() => {
+    void defaultTheme
+    return "dark"
+  })
 
   React.useEffect(() => {
     const root = window.document.documentElement
-
-    const applyTheme = () => {
-      root.classList.remove("light", "dark")
-
-      let active: "dark" | "light" = "dark"
-      if (theme === "system") {
-        const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches
-        active = systemDark ? "dark" : "light"
-      } else {
-        active = theme
-      }
-
-      root.classList.add(active)
-      setResolvedTheme(active)
-    }
-
-    applyTheme()
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)")
-    const handleChange = () => {
-      if (theme === "system") {
-        applyTheme()
-      }
-    }
-
-    mediaQuery.addEventListener("change", handleChange)
-    return () => mediaQuery.removeEventListener("change", handleChange)
+    root.classList.remove("light")
+    root.classList.add("dark")
   }, [theme])
 
   const setTheme = (newTheme: Theme) => {
-    localStorage.setItem(storageKey, newTheme)
-    setThemeState(newTheme)
+    void newTheme
+    try {
+      localStorage.setItem(storageKey, "dark")
+    } catch {
+      // ignore storage errors
+    }
+    setThemeState("dark")
   }
 
-  // Keyboard shortcut 'D' to toggle dark / light mode when not in input
-  React.useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
-        return
-      }
-      if (event.key.toLowerCase() !== "d") return
-
-      const target = event.target as HTMLElement | null
-      if (
-        target &&
-        (target.isContentEditable ||
-          target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT")
-      ) {
-        return
-      }
-
-      setTheme(resolvedTheme === "dark" ? "light" : "dark")
-    }
-
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [resolvedTheme])
-
-  const value = {
-    theme,
-    resolvedTheme,
+  const value: ThemeProviderState = {
+    theme: "dark",
+    resolvedTheme: "dark",
     setTheme,
   }
 
@@ -111,7 +64,8 @@ export function ThemeProvider({
 
 export const useTheme = () => {
   const context = React.useContext(ThemeProviderContext)
-  if (context === undefined)
+  if (context === undefined) {
     throw new Error("useTheme must be used within a ThemeProvider")
+  }
   return context
 }

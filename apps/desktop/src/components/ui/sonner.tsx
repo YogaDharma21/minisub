@@ -3,16 +3,17 @@ import { Toaster as Sonner, ToasterProps } from "sonner"
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
+      theme="dark"
       className="toaster group"
       toastOptions={{
         classNames: {
           toast:
-            "group toast group-[.toaster]:bg-card group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
-          description: "group-[.toast]:text-muted-foreground",
+            "group toast rounded-[10px] bg-[var(--active)] text-[var(--fg)] border border-[var(--border)] shadow-[var(--shadow-overlay)] text-[12px]",
+          description: "text-[var(--fg-muted)]",
           actionButton:
-            "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
+            "rounded-[6px] bg-[var(--stone)] text-[var(--stone-fg)] font-semibold",
           cancelButton:
-            "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
+            "rounded-[6px] bg-[var(--surface)] text-[var(--fg-muted)]",
         },
       }}
       {...props}

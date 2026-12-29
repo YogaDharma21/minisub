@@ -1,17 +1,10 @@
-"use client"
-
 import { useMemo } from "react"
 import {
   BarChart,
   Bar,
   XAxis,
-  YAxis,
-  CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
 } from "recharts"
 import { convertCurrency, formatCurrencyAmount } from "@/lib/currency"
 import {
@@ -70,140 +63,120 @@ export function FinanceAnalytics({
     return Object.entries(totals)
       .map(([category, value]) => {
         const meta = financeCategoryMeta(category)
-        return { name: meta.label, value: Math.round(value), color: meta.color }
+        return { name: meta.label, value: Math.round(value) }
       })
       .sort((a, b) => b.value - a.value)
   }, [transactions, currentMonth, primaryCurrency, rates])
 
-  const total = categoryData.reduce((s, c) => s + c.value, 0)
+  const totalSpent = categoryData.reduce((s, c) => s + c.value, 0)
+  const maxCategory = Math.max(1, categoryData[0]?.value || 1)
   const hasFlow = cashFlow.some((d) => d.income > 0 || d.expense > 0)
 
-  if (!hasFlow && categoryData.length === 0) return null
-
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-      {/* Income vs Expense */}
-      <div className="surface">
-        <div className="border-b border-border p-4">
-          <h3 className="text-sm font-medium">Income vs Expenses</h3>
-          <p className="text-xs text-muted-foreground">
-            Logged transactions across the last {months.length} months
-          </p>
+    <div className="flex flex-col gap-10">
+      <section className="flex flex-col gap-1.5">
+        <span className="label">Total spent</span>
+        <div className="balance-lg">
+          {formatCurrencyAmount(totalSpent, primaryCurrency)}
         </div>
-        <div className="p-4 sm:p-5">
-          <div className="h-[220px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={cashFlow}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 11 }}
-                  stroke="var(--muted-foreground)"
-                />
-                <YAxis
-                  tick={{ fontSize: 11 }}
-                  stroke="var(--muted-foreground)"
-                />
-                <Tooltip
-                  formatter={(value, name) => [
-                    formatCurrencyAmount(Number(value), primaryCurrency),
-                    name === "income" ? "Income" : "Expenses",
-                  ]}
-                  contentStyle={{
-                    backgroundColor: "var(--card)",
-                    borderColor: "var(--border)",
-                    color: "var(--card-foreground)",
-                    borderRadius: "8px",
-                    fontSize: "12px",
-                  }}
-                  itemStyle={{ color: "var(--card-foreground)" }}
-                />
-                <Bar dataKey="income" fill="var(--positive)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="expense" fill="var(--negative)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-3 flex items-center justify-center gap-5 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-positive" /> Income
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-negative" /> Expenses
-            </span>
-          </div>
-        </div>
-      </div>
+      </section>
 
-      {/* Expense categories this month */}
-      <div className="surface">
-        <div className="border-b border-border p-4">
-          <h3 className="text-sm font-medium">Where Money Went</h3>
-          <p className="text-xs text-muted-foreground">
-            Expense breakdown by category this month
-          </p>
-        </div>
-        {categoryData.length === 0 ? (
-          <div className="py-12 text-center">
-            <p className="text-xs text-muted-foreground">No expenses logged this month</p>
-          </div>
-        ) : (
-          <div className="p-4 sm:p-5">
-            {total > 0 && (
-              <div className="mb-4 flex justify-center">
-                <div className="h-[180px] w-[180px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={categoryData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={55}
-                        outerRadius={80}
-                        dataKey="value"
-                        strokeWidth={0}
-                      >
-                        {categoryData.map((entry, index) => (
-                          <Cell key={index} fill={entry.color} />
-                        ))}
-                      </Pie>
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            )}
-            <div className="space-y-2.5">
-              {categoryData.map((cat) => {
-                const pct = total > 0 ? ((cat.value / total) * 100).toFixed(1) : "0"
-                return (
-                  <div key={cat.name} className="flex items-center gap-3">
-                    <div
-                      className="size-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: cat.color }}
+      <section className="flex flex-col gap-4">
+        <h2 className="label">Income vs expenses</h2>
+        {hasFlow ? (
+          <>
+            <div className="h-[220px] w-full overflow-x-auto">
+              <div className="h-full min-w-[320px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={cashFlow} barGap={6} barCategoryGap="34%">
+                    <XAxis
+                      dataKey="month"
+                      axisLine={{ stroke: "rgba(255,255,255,0.08)" }}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: "#a2a5b2" }}
                     />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="font-medium truncate">{cat.name}</span>
-                        <span className="text-xs text-muted-foreground shrink-0">
-                          {formatCurrencyAmount(cat.value, primaryCurrency)}
-                        </span>
-                      </div>
-                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{ width: `${pct}%`, backgroundColor: cat.color }}
-                        />
-                      </div>
-                    </div>
-                    <div className="w-12 text-right text-xs font-medium text-muted-foreground">
-                      {pct}%
-                    </div>
-                  </div>
-                )
-              })}
+                    <Tooltip
+                      cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                      formatter={(value, name) => [
+                        formatCurrencyAmount(Number(value), primaryCurrency),
+                        name === "income" ? "Income" : "Expenses",
+                      ]}
+                      contentStyle={{
+                        backgroundColor: "#1c1c26",
+                        borderColor: "rgba(255,255,255,0.08)",
+                        color: "#e8e8e2",
+                        borderRadius: "8px",
+                        fontSize: "12px",
+                      }}
+                      itemStyle={{ color: "#e8e8e2" }}
+                    />
+                    <Bar
+                      dataKey="income"
+                      fill="#93add4"
+                      radius={[2, 2, 0, 0]}
+                      maxBarSize={18}
+                    />
+                    <Bar
+                      dataKey="expense"
+                      fill="#506384"
+                      radius={[2, 2, 0, 0]}
+                      maxBarSize={18}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
+            <div className="flex items-center gap-5 text-[12px] text-[var(--fg-muted)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-[3px] w-2.5 rounded-[2px] bg-[var(--signal)]" />
+                Income
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-[3px] w-2.5 rounded-[2px] bg-[var(--pigment)]" />
+                Expenses
+              </span>
+            </div>
+          </>
+        ) : (
+          <p className="py-2 text-[13px] text-[var(--fg-subtle)]">
+            No transactions yet
+          </p>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="label">By category</h2>
+        {categoryData.length === 0 ? (
+          <p className="py-2 text-[13px] text-[var(--fg-subtle)]">
+            No expenses this month
+          </p>
+        ) : (
+          <div className="flex flex-col">
+            {categoryData.map((cat) => {
+              const width = Math.max(3, Math.round((cat.value / maxCategory) * 100))
+              return (
+                <div
+                  key={cat.name}
+                  className="zen-row flex-col items-stretch gap-2"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[14px] text-[var(--fg)]">{cat.name}</span>
+                    <span className="mono whitespace-nowrap text-[13px] text-[var(--fg)]">
+                      {formatCurrencyAmount(cat.value, primaryCurrency)}
+                    </span>
+                  </div>
+                  <div className="h-[3px] w-full overflow-hidden rounded-[2px] bg-[var(--active)]">
+                    <div
+                      className="h-full rounded-[2px] bg-[var(--signal)]"
+                      style={{ width: `${width}%` }}
+                    />
+                  </div>
+                </div>
+              )
+            })}
           </div>
         )}
-      </div>
+      </section>
     </div>
   )
 }

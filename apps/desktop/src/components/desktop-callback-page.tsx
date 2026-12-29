@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react"
 import { useClerk, useAuth } from "@clerk/clerk-react"
-import { CheckCircle2, ExternalLink, Loader2 } from "lucide-react"
+import { ExternalLink, Loader2 } from "lucide-react"
 
 export function DesktopCallbackPage() {
   const { isSignedIn, isLoaded } = useAuth()
   const clerk = useClerk()
-  const [status, setStatus] = useState<"connecting" | "prompted" | "success">("connecting")
+  const [status, setStatus] = useState<"connecting" | "prompted">("connecting")
 
   const triggerDesktopHandoff = async () => {
     try {
@@ -13,7 +13,6 @@ export function DesktopCallbackPage() {
       const sessionId = session?.id
       const token = await session?.getToken()
 
-      // Post auth session directly to local Electron server
       await fetch("http://127.0.0.1:49221/auth-token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -24,10 +23,9 @@ export function DesktopCallbackPage() {
         }),
       })
     } catch {
-      // Loopback post failed or app is listening via deep link
+      // Loopback post failed or app listens via deep link
     }
 
-    // Trigger native deep link to prompt the browser's "Open MiniSub?" modal
     try {
       const deepLink = `minisub://auth-callback${window.location.search}`
       window.location.href = deepLink
@@ -44,48 +42,38 @@ export function DesktopCallbackPage() {
   }, [isLoaded, isSignedIn])
 
   return (
-    <div className="min-h-screen w-full bg-background text-foreground flex flex-col items-center justify-center p-4 selection:bg-foreground/15 selection:text-foreground select-none">
-      <div className="w-full max-w-sm mx-auto bg-card border border-border rounded-2xl p-8 text-center space-y-6 shadow-2xl shadow-black/80 animate-in fade-in zoom-in-95 duration-200">
-        {/* MiniSub App Icon */}
-        <img
-          src="/app-icon.png"
-          alt="MiniSub"
-          className="size-20 rounded-3xl shadow-xl shadow-white/5 mx-auto object-contain"
-        />
+    <div className="flex min-h-screen w-full items-center justify-center bg-[var(--bg)] p-6 text-[var(--fg)]">
+      <div className="flex w-full max-w-[380px] flex-col gap-5">
+        <h1 className="page-title">Continue in desktop app</h1>
 
-        {/* Brand & State Heading */}
-        <div className="space-y-2">
-          <h1 className="text-xl font-medium tracking-tight text-white">
-            Continue in desktop app
-          </h1>
-          <p className="text-xs text-muted-foreground leading-relaxed max-w-xs mx-auto">
-            Authentication complete! Click below if your browser did not automatically prompt you to open MiniSub.
-          </p>
+        <div className="surface-inset px-3.5 py-3 mono text-[12px] text-[var(--fg-muted)] break-all">
+          http://127.0.0.1:49221/auth-token
         </div>
 
-        {/* Action Button */}
-        <div className="space-y-3 pt-2">
+        <div className="surface-inset px-3.5 py-3 mono text-[12px] text-[var(--fg-muted)] break-all">
+          minisub://auth-callback
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 pt-1">
           <button
+            type="button"
             onClick={triggerDesktopHandoff}
-            className="w-full h-12 rounded-xl bg-foreground text-background font-medium text-xs uppercase tracking-[0.18em] flex items-center justify-center gap-2 hover:bg-foreground/90 hover:scale-[1.01] active:scale-[0.99] transition-all shadow-xl cursor-pointer"
+            className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] bg-[var(--stone)] px-4 text-[12px] font-semibold text-[var(--stone-fg)] transition-all hover:brightness-105"
           >
-            <ExternalLink className="size-4" />
-            <span>Open MiniSub Desktop</span>
+            <ExternalLink className="size-3.5" strokeWidth={1.5} />
+            <span>Open MiniSub</span>
           </button>
 
-          <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--fg-subtle)]">
             {status === "connecting" ? (
               <>
                 <Loader2 className="size-3.5 animate-spin" />
-                <span>Opening MiniSub Desktop...</span>
+                <span>Connecting</span>
               </>
             ) : (
-              <>
-                <CheckCircle2 className="size-3.5 text-muted-foreground" />
-                <span>You can close this tab once opened</span>
-              </>
+              <span>Close this tab once opened</span>
             )}
-          </div>
+          </span>
         </div>
       </div>
     </div>

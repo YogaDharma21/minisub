@@ -1,461 +1,296 @@
-# Yoga Design System - Style Reference
-> Utilitarian, dark-first interfaces with balanced minimalism, solid matte charcoal surfaces, muted mineral accents, and tabular figures.
+# Yoga Design System - Editorial and Software Spec
 
-**Theme:** dark (with neutral light mode support)
+Dark-first design system covering both calm minimalist showcases and precision software tools.
+Blanket bans on visual craft produce sterile grey templates. Restraint, silence, and open canvas are intentional design moves, never empty bugs.
 
-Yoga Design System is a specification for high-density, utilitarian interfaces across web, desktop, and mobile. The foundation rests on a warm charcoal canvas (`#08090b`), solid matte card surfaces (`#121316`), and hairline 1px borders (`rgba(255, 255, 255, 0.07)`). Elevated components cast soft directional drop shadows (`0 28px 56px -40px rgba(0, 0, 0, 0.9)`) rather than noisy gradients or glossy glassmorphism blur. Accents are desaturated, earthy minerals (sage emerald, terracotta crimson, warm amber, steel blue) paired with subtle 10% to 14% opacity background tints. Typography prioritizes information clarity: primary UI in Geist/Inter, with every numeric value, timer, and financial metric locked into tabular monospace alignment (`tabular-nums`) with tight tracking. Vanity status pills and subtitle fluff are prohibited; functional context and fast scanning are preserved.
+## 1. Mode Selection and Color Mode Default
 
-## Tokens - Colors
+Always design in **dark mode by default** using the single absolute base canvas `#14141b`.
+Do **not** generate light mode or add a theme toggle unless the user explicitly asks for light mode, or the deliverable is a print file, PDF, or Notion doc. When light mode is requested, use the eye-safe Slate-Mist palette in Section 3 so it preserves the exact calm slate-indigo and steel-blue feel without glaring white contrast.
 
-| Name | Value | Token | Role |
-|------|-------|-------|------|
-| Charcoal Canvas | `#08090b` | `--background` | Page background, deepest surface layer in dark mode. Never pitch black `#000000` |
-| Foreground | `#f4f4f2` | `--foreground` | Primary readable text, high-contrast UI elements, headlines |
-| Card Surface | `#121316` | `--card` | Elevated solid matte card surface, module panels, list containers |
-| Card Foreground | `#f4f4f2` | `--card-foreground` | Primary text inside card containers |
-| Surface Raised | `#17181c` | `--surface` | Popovers, dropdown menus, hover fills, elevated modal panels |
-| Surface Inset | `rgba(255, 255, 255, 0.035)` | `--surface-inset` | Inset wells, inner row backgrounds, borderless search pill background |
-| Primary CTA | `#f2f1ec` | `--primary` | High-contrast action buttons, active pill indicator fills |
-| Primary Foreground | `#0a0a0b` | `--primary-foreground` | Text and icons sitting on primary action fills |
-| Secondary Surface | `#17181c` | `--secondary` | Secondary buttons, button hover states, neutral chips |
-| Muted Foreground | `#8a8c92` | `--muted-foreground` | Secondary labels, descriptions, timestamps, table column headers |
-| Subtle Foreground | `#5f6065` | `--subtle-foreground` | Inactive tabs, placeholder text, disabled states, lowest readable neutral |
-| Border Hairline | `rgba(255, 255, 255, 0.07)` | `--border` | Standard 1px card boundaries, divider lines, button outlines |
-| Border Subtle | `rgba(255, 255, 255, 0.04)` | `--border-subtle` | Inset card borders, nested dividers |
-| Focus Ring | `#5f6065` | `--ring` | Keyboard focus outline and active input boundary |
-| Sage Emerald | `#a9bfa9` | `--emerald` | Success states, positive metric deltas, completed tasks |
-| Emerald Tint | `rgba(169, 191, 169, 0.12)` | `--emerald-bg` | Background pill tint for positive / success indicators |
-| Terracotta Crimson | `#c99a90` | `--crimson` | Negative deltas, destructive actions, overdue alerts, errors |
-| Crimson Tint | `rgba(194, 133, 123, 0.13)` | `--crimson-bg` | Background pill tint for negative / destructive indicators |
-| Warm Amber | `#d2bd93` | `--amber` | Warning alerts, pending states, active countdown timers |
-| Amber Tint | `rgba(210, 189, 147, 0.12)` | `--amber-bg` | Background pill tint for warning / active states |
-| Steel Blue | `#a6b0bd` | `--blue` | Informational badges, categorical tags, metadata chips |
-| Blue Tint | `rgba(166, 176, 189, 0.12)` | `--blue-bg` | Background pill tint for informational / category tags |
+When updating an existing repository, preserve its established structure and font family unless the user asks for a full overhaul, and clarify before overwriting intentional project-specific tokens.
 
-## Tokens - Typography
+| Mode | Examples | Density | Variance | Negative Space | Default Chrome |
+|---|---|---|---|---|---|
+| Showcase and Editorial | Portfolios, product suite landings, case studies, brand sites | 2 / 10 | 8 / 10 | 55% to 80% | Quiet wordmark or 2 to 4 plain links only |
+| App and Workspace | SaaS apps, trackers, CRMs, settings, dashboards | 6 / 10 | 6 / 10 | 25% to 40% | Concise top bar or 220px rail only when routes earn it |
+| Tool and Instrument | IDEs, debuggers, audio editors, node graphs, spatial maps | 8 / 10 | 7 / 10 | 15% to 30% | Edge-to-edge split panes, >= 50% real working artifact |
+| Doc, Deck, and Inline HTML | PDF reports, Notion, slides, inline host renders | 3 / 10 | 7 / 10 | 40% to 70% | Slate-Mist `#e9ebf0` print docs, 16:9 slides, transparent host frame |
 
-### Geist / Inter - Primary UI Sans
-Primary interface typeface for navigation, body text, buttons, and section titles.
-- **Substitute:** Inter, Geist Sans, system-ui
-- **Weights:** 400 (Regular), 500 (Medium), 600 (Semibold), 700 (Bold)
-- **Sizes:** 10px, 11px, 13px, 14px, 15px, 18px, 20px, 28px, 32px
-- **Role:** Structural interface typography, labels, descriptions, and interactive controls
+Declare four dials before building any new view:
+- **Density `1-10`:** Low for breathing room and calm reading; high for instruments and dense tables.
+- **Variance `1-10`:** Low for focused utility; high for bold asymmetry and monumental hierarchy.
+- **Motion `1-10`:** Low for crisp mechanical feedback; medium for calm reveals or tactile deck physics.
+- **Quietness `1-10`:** How aggressively extra labels, counters, buttons, and borders stay stripped away.
 
-### Geist Mono / JetBrains Mono - Monospace & Tabular Figures
-Monospace typeface for all financial figures, metrics, timers, tables, code snippets, and dates.
-- **Substitute:** JetBrains Mono, Geist Mono, Fira Code, ui-monospace
-- **Weights:** 400, 500, 600, 700
-- **OpenType features:** `tabular-nums`
-- **Role:** Every numeric figure, timer, currency amount, and data-dense table column
+## 2. Creative Signature, Silence, and Restraint
 
-### Type Scale
+Every primary view must commit to **1 or 2** unmistakable moves while keeping everything else quiet. Never retreat into a uniform grid of identical grey bordered cards just to feel safe.
 
-| Role | Family | Weight | Size | Line Height | Letter Spacing | Token |
-|------|--------|--------|------|-------------|----------------|-------|
-| Micro Caption | Mono | 500 | 9px - 10px | 1.2 | Normal | `--text-micro` |
-| Uppercase Hint | Sans | 500 / 600 | 10px | 1.2 | `+0.16em` (`tracking-[0.16em]`) | `--text-hint` |
-| Meta / Subtitle | Sans | 400 | 11px - 12px | 1.3 | Normal | `--text-meta` |
-| Body / Row | Sans | 400 / 500 | 13px - 14px | 1.4 | Normal | `--text-body` |
-| Card Title | Sans | 500 | 15px | 1.3 | `-0.015em` (`tracking-[-0.015em]`) | `--text-card-title` |
-| Section Header | Sans | 600 | 18px - 20px | 1.25 | `-0.025em` (`tracking-[-0.025em]`) | `--text-section` |
-| Metric Value | Mono | 500 | 20px - 22px | 1.2 | `-0.03em`, `tabular-nums` | `--text-metric` |
-| Display Number | Mono / Sans | 600 | 28px - 32px | 1.15 | `-0.04em`, `tabular-nums` | `--text-display` |
-| Hero Figure | Mono | 700 | 56px - 128px | 1.0 | `tracking-tighter`, `tabular-nums` | `--text-hero` |
+Pick moves that match the chosen mode:
+1. **Monumental typography:** Giant tight-tracked display headlines or interactive project lists carrying the viewport on `#14141b`.
+2. **Intentional negative space:** Leaving 55% to 80% of the viewport as uninterrupted `#14141b` canvas around one portrait, product, or preview deck.
+3. **Asymmetric tension:** Uneven column ratios such as `1.4fr 0.75fr` or staggered hero rhythm rather than equal 3-column clones.
+4. **Tactile preview artifact:** One crisp live preview card, stacked deck, or masked editorial portrait showing the real product without dashboard chrome.
+5. **Steel Blue 10% focal slab:** Up to one solid `#506384` highlight slab per viewport, flat with zero extra borders or corner lines. Optional secondary `#b0afa6` warm stone action slab for Apps and Tools.
+6. **Clean pixel-halftone or domain instrument:** One square-cell SVG accent at `0.35` to `1.0` opacity on quiet views, or a real waveform, timeline, graph, or trace pane on Tool views.
+7. **Slashed-zero ratio anchor or hairline telemetry strip:** Reserved strictly for Apps and Tools carrying real live numbers.
 
-## Tokens - Spacing & Shapes
+Do not stack more than two signature moves on one screen. Restraint keeps the chosen move sharp.
 
-**Base unit:** 4px  
-**Density:** Balanced, compact, high information density
+### Copy Silence Test
 
-### Spacing Scale
+If the title, image, button, or metric already communicates it, delete the supporting line. Silence beats explanation.
 
-| Name | Value | Token |
-|------|-------|-------|
-| 1 | 4px | `--spacing-1` |
-| 2 | 8px | `--spacing-2` |
-| 3 | 12px | `--spacing-3` |
-| 4 | 16px | `--spacing-4` |
-| 5 | 20px | `--spacing-5` |
-| 6 | 24px | `--spacing-6` |
-| 8 | 32px | `--spacing-8` |
-| 10 | 40px | `--spacing-10` |
-| 12 | 48px | `--spacing-12` |
-| 16 | 64px | `--spacing-16` |
-| 24 | 96px | `--spacing-24` |
+| Delete this filler | Use this instead |
+|---|---|
+| `Overview` + `Monitor your metrics and activity in real time` | `Overview` |
+| `Yoga Dharma` with pipe separator before `Bali, Indonesia` | `Yoga Dharma` with spaced `Bali, Indonesia` |
+| `1.8h` + `Updated 2m ago` invented timestamp | `1.8 / 6H` |
+| `No team members` + `Invite your team to collaborate.` | `No members` + `Invite` button |
+| `ACTIVE`, `Online`, `Live`, `Healthy`, `Operational`, `Connected` | Omit completely |
+| Colored status dots or rainbow text on `Next`, `Building`, `Shipped` | Quiet mono ink hierarchy: `--fg` `500` for actionable, `--fg-muted` active, `--fg-subtle` done |
+| `01 / 04`, `Showing 3 / 3`, `J K switch app` on calm showcases | Omit unless requested |
 
-### Border Radius
+### Subtle Art Budget
 
-| Element | Value | Tailwind Class |
-|---------|-------|----------------|
-| Micro indicators, bar cells, heatmap units | 2px | `rounded-[2px]` |
-| Form inputs, text fields, search boxes | 10px | `rounded-[10px]` |
-| Interactive buttons, dialogs, action triggers | 12px | `rounded-[12px]` |
-| Inset panels, inner cards, nested list wells | 16px | `rounded-[16px]` |
-| Outer container, main module cards, panels | 24px | `rounded-[24px]` |
-| Floating nav dock, pills, status tags, chips | 9999px | `rounded-full` |
+- **Allowed:** One purposeful focal moment per view, such as a refined masked portrait, tactile stacked UI replicas, square-cell pixel-halftone SVG art, or a live working canvas instrument.
+- **Banned:** Colored status dots or rainbow status text on ordinary lifecycle labels; ASCII art, box-drawing wireframes, diagonal hatch patterns, glossy 3D blobs, stock filler photography, corner crosshairs, floating glassmorphism blur, and unprompted neon cyan or electric purple gradients.
 
-### Shadows
+## 3. Color System, 60 / 30 / 10 Rule, Typography, and Radii
 
-| Name | Value | Token |
-|------|-------|-------|
-| Card Elevation | `0 28px 56px -40px rgba(0, 0, 0, 0.9)` | `--shadow-card` |
+Use **one absolute dark background `#14141b`** across every mode. Never drift to `#0b0c0e`, `#101015`, or pitch black `#000000` for page canvases, and never use blinding `#ffffff` on light mode.
 
-### Layout
+### 60 / 30 / 10 Distribution
 
-- **Page max-width:** `max-w-md` (mobile workflows), `max-w-2xl` (focused forms), or `max-w-7xl` (dashboards)
-- **Page responsive padding:** `p-4 sm:p-6 md:px-28 pb-24`
-- **Section gap:** 24px - 48px
-- **Card inner padding:** 20px (`p-5`)
-- **Element gap:** 8px - 16px
+| Share | Role | Dark Default | Light When Requested |
+|---|---|---|---|
+| 60% | Base canvas | `#14141b` absolute background | `#e9ebf0` soft slate-mist canvas |
+| 30% | Secondary surfaces and calm ink | `#1c1c26` card, `#242430` raised, `#2c2c3a` active, `#e8e8e2` text | `#f2f3f6` card, `#dfe2e9` raised, `#d5d9e2` active, `#1c1f2b` text |
+| 10% | Focal pop accent | `#506384` solid fill, `#93add4` small highlight and ring | `#445878` solid fill, `#3b4f70` highlight and ring |
 
-## Components
+Keep Steel Blue `#506384` and `#93add4` near or under 10% of visible area so focal actions and key states genuinely pop without tinting the whole page blue.
 
-### Main Surface Card
-**Role:** Main module card for dashboard widgets, panels, and sections.
-Solid matte `#121316` card surface with 1px hairline border `rgba(255, 255, 255, 0.07)`, 24px border radius, and directional drop shadow `0 28px 56px -40px rgba(0, 0, 0, 0.9)`. Inner header contains an icon inside a 10px rounded `surface-inset` container, followed by a 15px medium card title.
+### Verified Surface and Text Tokens
 
-### Floating Pill Navigation Bar
-**Role:** Dock navigation bar, view switchers, persistent bottom or top menus.
-Floating pill container with `rounded-full`, `#121316` card background, 1px hairline border, and card drop shadow. Items are circular or pill buttons (44px-48px) with `rounded-full`. Active items use `bg-primary text-primary-foreground`; inactive items use `text-muted-foreground hover:text-foreground hover:bg-surface`. Micro-interactions define `active:scale-95 transition-all duration-300`.
+| Role | Dark Default | Light Slate-Mist | Contrast Floor |
+|---|---|---|---|
+| Canvas `--bg` | `#14141b` | `#e9ebf0` | Base viewport |
+| Recessed Well `--bg-well` | `#101016` | `#dfe2e9` | Inner preview or code area only |
+| Card `--card` | `#1c1c26` | `#f2f3f6` | Secondary module surface |
+| Raised `--surface` | `#242430` | `#dfe2e9` | Hover fills and controls |
+| Active `--active` | `#2c2c3a` | `#d5d9e2` | Pressed rows and selection |
+| Foreground `--fg` | `#e8e8e2` | `#1c1f2b` | `13.7:1+` primary ink |
+| Muted `--fg-muted` | `#a2a5b2` | `#4b5266` | `5.5:1+` secondary text |
+| Subtle `--fg-subtle` | `#9095a6` | `#575f73` | `4.6:1+` AA metadata |
+| Border `--border` | `rgba(255,255,255,0.08)` | `rgba(28,31,43,0.12)` | Outer structural hairline |
+| Border Subtle `--border-subtle` | `rgba(255,255,255,0.05)` | `rgba(28,31,43,0.07)` | Inner horizontal row rules |
+| Pigment `--pigment` | `#506384` | `#445878` | 10% focal pop slab and active fill |
+| Pigment Ink `--pigment-fg` | `#f2f4f8` | `#f2f3f6` | `5.51:1` dark, `6.50:1` light |
+| Pigment Muted `--pigment-muted` | `#e3e8f2` | `#dce3ee` | `4.94:1` dark, `5.58:1` light |
+| Signal `--signal` | `#93add4` | `#3b4f70` | Strokes, rings, compact CTAs |
+| Signal Ink `--signal-fg` | `#0f1016` | `#f2f3f6` | `8.29:1` dark on `#93add4` |
+| Signal Soft `--signal-soft` | `rgba(147,173,212,0.14)` | `rgba(68,88,120,0.12)` | Quiet selection tint |
+| Stone `--stone` | `#b0afa6` | `#d8d6cc` | Optional secondary slab, `#111016` / `#1c1f2b` ink |
+| Ring `--ring` | `#93add4` | `#3b4f70` | `2px` keyboard focus ring |
+| OK / Warn / Err | `#86bf96` / `#ddb978` / `#e28d82` | `#2f6b45` / `#855e18` / `#a84136` | Urgent failures, warnings, and real numeric deltas only, never routine row statuses |
+| Track Cycle 1-6 | `#93add4` `#86bf96` `#ddb978` `#c49ba6` `#9aa4b2` `#b0afa6` | darkened AA siblings | Data series only |
 
-### Metric KPI Card
-**Role:** Glanceable KPI card in multi-column grids (2, 3, or 4 columns).
-Surface card layout (`p-5`, 24px radius). Contains an uppercase 10px tracking `+0.16em` label on the top left, paired with an icon in a 10px `surface-inset` container on the top right. Large metric value (20px-22px) in tabular numbers (`tabular-nums tracking-[-0.03em]`) in the center. Subtext description (11px) in `muted-foreground` below.
+Always use `#e3e8f2` or `#f2f4f8` on `#506384` slabs, `#0f1016` on `#93add4` buttons, and `#a2a5b2` / `#9095a6` for readable dark secondary copy. Never drop contrast to `#7a7a7c` or MD3 `on-primary-container`.
 
-### Hero Display Figure / Timer
-**Role:** Focus timers, countdown clocks, giant account balances.
-Extra-large display typography (`text-5xl` to `text-8xl`), bold weight (700), tight tracking (`tracking-tighter`), tabular monospace alignment (`tabular-nums`), and text color `#f4f4f2`. Centered vertically in viewport height.
+### Typography
 
-### Semantic Icon Badge
-**Role:** Status indicators and category chips with muted mineral tints.
-Icon containers with 10px border radius and 6px padding (`p-1.5`). Uses mineral background tints (12% opacity) paired with desaturated foreground colors:
-- Emerald (positive/success): `bg-emerald-bg text-emerald`
-- Amber (warning/active): `bg-amber-bg text-amber`
-- Crimson (danger/destructive): `bg-crimson-bg text-crimson`
-- Blue (info/category): `bg-blue-bg text-blue`
+- **Primary UI and Prose:** `IBM Plex Sans`, fallback `system-ui, sans-serif`.
+- **Data, Code, and Timers:** `IBM Plex Mono`, fallback `ui-monospace, Menlo, monospace`, with `font-variant-numeric: tabular-nums slashed-zero`. Keep `11px` to `12px` editorial meta and table headers in `IBM Plex Sans`, reserving `IBM Plex Mono` for genuinely technical or numeric values.
+- **Scale:**
+  - Meta and Table Header: `11px` to `12px`, `1.3` line height.
+  - Labels: `12px` sentence-case.
+  - Body: `13px` to `14px` in Apps and Tools, `15px` to `16px` in Showcase and Editorial, `1.45` to `1.6` line height.
+  - Titles and Headings: `15px` card, `18px` to `24px` section, `-0.02em` tracking.
+  - Display Figures in Tools: `22px` to `clamp(28px, 5vw, 44px)` mono.
+  - Monumental Showcase Type: `clamp(2.25rem, 6.2vw, 6.25rem)`, weight `400` to `500`, `0.98` to `1.04` line height, `-0.045em` tracking.
+- **Readable Type Floor:** `11px` minimum for outer UI copy, labels, SVG text, chips, and buttons. Intentionally scaled mini preview thumbnails may use smaller internal proportions.
 
-### Primary Action Button
-**Role:** Main call to action.
-Height 48px (`h-12`), 24px horizontal padding (`px-6`), 12px border radius (`rounded-[12px]`). Solid high-contrast fill (`bg-primary text-primary-foreground`), medium weight, with micro-interaction `active:scale-95 transition-all duration-300 cursor-pointer`.
+### Consistent Small-Soft Radii, Borders, and Elevation
 
-### Secondary / Outline Button
-**Role:** Secondary actions, dismiss, filter toggles.
-Height 48px (`h-12`), 16px horizontal padding (`px-4`), 12px border radius. Transparent background with 2px hairline border (`border-2 border-border text-foreground hover:bg-secondary`). Micro-interaction `active:scale-95 transition-all duration-300 cursor-pointer`.
+Keep corners consistently small yet softly rounded across **every** mode. Never jump between sharp `0px` to `2px` cards, puffy `24px` cards, and pill buttons on the same system.
 
-### Inset Search & Filter Pill
-**Role:** Fast filter search bar.
-Height 44px (`h-11`), border-radius 9999px (`rounded-full`), background `bg-surface-inset` (`rgba(255, 255, 255, 0.035)`), with zero borders (`border-0`). Contains a 16px search icon in `muted-foreground` and an unbordered transparent input field.
+| Element | Radius | Tailwind Class |
+|---|---|---|
+| Micro indicators, bar cells, pixel-halftone units | `2px` | `rounded-[2px]` |
+| Buttons, inputs, selects, chips, tags, inner wells | `6px` | `rounded-[6px]` |
+| Cards, panels, focal slabs, media and preview frames | `8px` | `rounded-[8px]` |
+| Floating dialogs, popovers, dropdown menus | `10px` | `rounded-[10px]` |
+| Circular icon-only indicators or avatars when needed | `9999px` | `rounded-[9999px]` |
 
-## Do's and Don'ts
+- **One-border-layer cap:** Never nest bordered boxes inside bordered cards or panes. Separate outer regions with one `1px` `--border` hairline and use borderless `--bg-well` tonal fills, whitespace, or single horizontal `--border-subtle` dividers inside cards and dialogs.
+- **Elevation:** Static panels use `box-shadow: none`; floating overlays and optional tactile card stacks may use `0 18px 36px -18px rgba(0, 0, 0, 0.72)` dark or `0 14px 28px -16px rgba(28, 31, 43, 0.18)` light.
 
-### Do
-- Use warm charcoal `#08090b` for canvas and `#121316` for cards in dark mode.
-- Use solid matte surfaces with 1px hairline borders (`rgba(255, 255, 255, 0.07)`).
-- Apply tabular alignment (`tabular-nums`) to every number, timer, currency amount, and date.
-- Use desaturated earthy mineral accents (sage, terracotta, warm amber, steel blue) with 10% to 14% background tints.
-- Enforce micro-interactions (`active:scale-95 transition-all duration-300`) on all clickable elements.
-- Keep transaction categories, dates, bank names, and renewal counts clear and actionable.
+## 4. Mode-Specific Layout Rules
 
-### Don't
-- Do not use pitch black `#000000` for canvas or surfaces.
-- Do not use gradient card fills, glassmorphism blur overlays, or glossy highlight strokes.
-- Do not use generic unstyled Tailwind grays (`bg-zinc-900 border-zinc-800`); use custom theme tokens.
-- Do not show vanity status badges like "Online", "Active", "Operational", or "Normal". Badges exist only for actionable urgency (e.g. `Overdue`, `Trial ending`).
-- Do not add subtitle fluff or marketing taglines under headers (e.g. omit "Balances, bills, and what is left").
-- Do not use saturated neon primaries (`#00ff00`, `#ff0000`, or standard `blue-600`).
-- Do not add borders to inset search pills; keep them borderless.
-- Do not use emojis in UI copy, buttons, or labels.
+### 4A. Showcase and Editorial
 
-## Surfaces
+- Start from content, never an app shell. Keep the canvas `#14141b` open and quiet so 55% to 80% empty space frames one focal object, portrait, or monumental list.
+- Use a generous editorial portrait frame rather than a tiny avatar, and vary internal preview composition across adjacent project cards such as horizontal timer bar, full-width ledger list, and compact balance summary.
+- Inner preview frames inside bordered cards use tonal `--bg-well` fill with zero border.
+- When stacking floating dark preview cards on `#14141b`, lift back cards to `#1c1c26` / `#242430` with subtle `rgba(255,255,255,0.06)` edges so depth stays readable.
+- **Do NOT inject:** left sidebars, breadcrumb bars, `Cmd+K` search bars, filter chip bars, route counts, pagination counters, keyboard hint chips, fake dashboards, invented widgets, or token-comparison strips unless requested.
+- Prioritize touch and pointer alike with `44px` minimum tap targets on phones instead of hover-only traps.
 
-| Level | Name | Value | Purpose |
-|-------|------|-------|---------|
-| 0 | Charcoal Canvas | `#08090b` | Base page canvas, view viewport, deepest foundation layer |
-| 1 | Card Surface | `#121316` | Solid matte cards, primary module containers, panels |
-| 2 | Surface Raised | `#17181c` | Dropdown menus, popovers, modal sheets, elevated button fills |
-| 3 | Surface Inset | `rgba(255, 255, 255, 0.035)` | Nested list rows, icon badge backdrops, borderless search pills |
+### 4B. App and Workspace
 
-## Elevation
+- Use a concise `48px` top bar or collapsible `220px` left rail only when navigation warrants it. Collapse mobile `390px` cleanly with a single-row `h-11` header and bottom tab bar max 5 routes.
+- Break uniform KPI rows with asymmetric splits or one hairline telemetry strip plus one focused `#506384` slab staying within the 10% accent budget.
+- Scroll tables inside `overflow-x-auto` containers or stack into compact cards below `640px` without clipping trailing columns. Keep IDs, dates, ratios, and currency on `whitespace-nowrap`.
 
-- **Main cards and dock navigation:** `0 28px 56px -40px rgba(0, 0, 0, 0.9)` with 1px border `rgba(255, 255, 255, 0.07)`
-- **Inset elements and search pills:** Zero shadow, zero border, solid tint `rgba(255, 255, 255, 0.035)`
-- **Active focus states:** 2px ring `#5f6065` with 2px offset on keyboard navigation
+### 4C. Tool and Instrument
 
-## Imagery
+Apply strictly when the product IS a dense tool, IDE, debugger, console, or spatial map:
+- **Bottom-Dock Instrument:** Wide top canvas above split control deck and inspector using `lg:grid-cols-[minmax(0,1fr)_340px]`. Align bottom pane heights tightly to content instead of leaving hollow slabs, and render waveforms as dense peak bars or smooth DPR canvas curves.
+- **Spatial or Node Canvas:** Interactive SVG or canvas occupying >= 55% open center with compact corner `.overlay` inspectors; stack vertically as scrollable cards below `1024px`.
+- **Split Timeline and Diff IDE:** Slim `44px` icon rail beside wide top timeline over split diff and detail panes without bottom clipping at `1280x800`.
+- **Dense Workspace Table:** `220px` rail, `48px` breadcrumb bar with one search input, sortable paginated table.
+- Lock desktop split shells with `lg:h-screen lg:overflow-hidden` only when internal panes scroll via `min-h-0 flex-1 overflow-y-auto`. Never put raw `overflow: hidden` on `html` or `body`.
 
-Interfaces prioritize live product data over decorative imagery. No 3D renders, no stock photography, and no decorative illustrations. Icons are minimal, stroke-based (1.5px or 2px), outlined, and monochromatic (`currentColor`). Data charts use thin hairline strokes with solid matte fills and tabular tooltips.
+### 4D. Inline Host HTML Visuals
 
-## Layout
+Inside host-themed inline renderers such as T3 Code `html_render`, keep `html`, `body`, and the outer wrapper transparent with zero outer frame or banner title. Inherit neutral host `:root` colors and fonts, apply `#506384` / `#93add4` sparingly for the 10% focal cue, keep `6px` to `8px` radii, avoid generic 4-cell KPI grids, and wrap wide tables or SVGs in `overflow-x: auto`.
 
-Clean vertical rhythm with centered max-width containers (`max-w-md`, `max-w-2xl`, `max-w-7xl mx-auto`). Section spacing ranges from 24px to 48px. Hero focus components (timers, hero balance cards) are centered vertically in the viewport (`min-h-[50vh] flex flex-col items-center justify-center`). Grids use 2, 3, or 4 equal columns with 16px gaps.
+## 5. Quality Floor and Technical QA
 
-## Agent Prompt Guide
+- **Color mode and Stitch safety:** Set `color-scheme` to match active mode. Ignore injected MD3 color keys, `on-primary-container`, `rounded-xl` / `rounded-full` alias overrides, and `Material+Symbols+Outlined` icon fonts. Use explicit `rounded-[6px]`, `rounded-[8px]`, `rounded-[10px]`, inline `16x16` `stroke="currentColor"` SVGs, and `html { font-size: 16px; }`.
+- **Contrast and accessibility:** Verify `4.5:1+` contrast on body, labels, and active controls; dimmed unfocused rows in monumental showcase hover lists are exempt so active-to-inactive contrast stays bold. Add visible `2px` `--ring` `:focus-visible` outlines, `aria-label` on icon-only controls, `aria-expanded` and `Escape` close on popovers, `aria-current` on active tabs, and `44px` mobile touch targets.
+- **No broken native chrome:** Avoid raw `<select>`, white `<input type="number">` spinners, and unstyled `<input type="date">` icons; use custom `.overlay` listboxes, `inputmode="decimal"`, and token-styled `<input type="range">` tracks. Style thin scrollbars to match the active surface.
+- **No dead UI or fake framing:** Every visible control, tab, and link must work with real state or destinations. Zero `href="#"`, zero fake phone or laptop bezels unless requested, zero `setTimeout` label resets, zero `user-select: none` on body or code blocks.
+- **Motion:** Default to `120ms cubic-bezier(0.2, 0, 0, 1)` and `100ms scale(0.98)` on compact triggers only. Calm entrance motion is welcome on Showcases behind `prefers-reduced-motion: reduce`.
+- **Copy, separators, and names:** Zero `|` pipe characters and zero decorative status dots anywhere in UI copy, headers, rows, badges, or labels. Use whitespace gap, line breaks, commas, or plain words like `in`, `from`, and `to` between titles, locations, and numeric ranges. Zero emojis, em dashes, en dashes, ASCII `->`, Unicode `→`, or parentheses in prose, UI labels, titles, or dynamic JS strings. Ban cliché names: `Kestrel`, `Northstar`, `Vespera`, `Meridian`, `Halcyon`, `Helios`, `Nexus`, `Apex`, `Aether`, `Orion`, `Vanguard`, `Nebula`, `Elena Vance`, `M. Vance`, `S. Patel`, `A. Chen`.
+- **Responsive check:** Test desktop `1280px` and mobile `390px` viewports with zero horizontal overflow, zero clipped labels, and real touch usability.
 
-**Quick Color Reference**
-- text: `#f4f4f2` (Foreground)
-- text secondary / muted: `#8a8c92` (Muted Foreground)
-- text subtle: `#5f6065` (Subtle Foreground)
-- background: `#08090b` (Charcoal Canvas)
-- card surface: `#121316` (Card Surface)
-- border: `rgba(255, 255, 255, 0.07)`
-- emerald accent: `#a9bfa9` / tint: `rgba(169, 191, 169, 0.12)`
-- amber accent: `#d2bd93` / tint: `rgba(210, 189, 147, 0.12)`
-- crimson accent: `#c99a90` / tint: `rgba(194, 133, 123, 0.13)`
-- blue accent: `#a6b0bd` / tint: `rgba(166, 176, 189, 0.12)`
+## 6. Dual-Axis Pre-Output Scorecard
 
-**Example Component Prompts**
-1. *Create a dashboard module on #08090b canvas using a #121316 matte card surface, 1px border rgba(255,255,255,0.07), rounded-[24px], and shadow-[0_28px_56px_-40px_rgba(0,0,0,0.9)]. Include an icon in a rounded-[10px] surface-inset container and a 15px font-medium title. No subtitle fluff.*
-2. *Create a 3-column metric KPI grid: each card p-5 bg-card border border-border rounded-[24px]. Top: 10px uppercase tracking-[0.16em] label and icon badge. Center: 22px tabular-nums font-medium value. Bottom: 11px muted description.*
-3. *Create a floating dock navigation bar centered at the bottom of the screen: rounded-full p-2 bg-card border border-border shadow-[0_28px_56px_-40px_rgba(0,0,0,0.9)]. Active item rounded-full bg-primary text-primary-foreground; inactive item rounded-full text-muted-foreground hover:bg-surface. Include active:scale-95 transition-all duration-300.*
+Score every design out of 10 across both axes. Never trade boldness for safety or safety for clutter.
 
-**Spacing & Type Rules for All Prompts**
-- Base unit: 4px. Element gap: 8px - 16px. Card padding: 20px (`p-5`).
-- Headings: Geist/Inter 500/600. All numbers and timers: tabular-nums with tight tracking.
-- Radii: outer cards 24px, inner cards 16px, buttons 12px, inputs 10px, pills 9999px.
+| Axis | Points | Pass Check |
+|---|---|---|
+| Domain Fit and Restraint | 5 | Correct mode chosen; `#14141b` base respected; 60 / 30 / 10 pop kept restrained; 1 or 2 clear creative signature moves; zero invented chrome on showcases; zero uniform card grids |
+| Anti-Slop Craft and QA | 5 | Verified dark or requested light contrast; consistent `6px` / `8px` / `10px` radii; zero `|` pipes, status dots, or rainbow statuses; one-border cap; zero overflow at `1280px` and `390px`; zero banned copy, blur slop, native glitches, or dead controls |
 
-## Similar Brands
+A screen passes only when **both** axes score `4 / 5` or higher and total `9 / 10` or higher.
 
-- **Linear:** Charcoal canvas, solid matte surfaces, muted mineral accents, tight tracking
-- **Raycast:** High information density, dark charcoal foundations, tabular data alignments
-- **Vercel:** Clean utilitarian typography, hairline 1px borders, subtle monochrome hierarchy
-- **Cron / Notion Calendar:** Tabular figures, focused minimalist scheduling, mineral categorization
-
-## Quick Start
-
-### CSS Custom Properties
+## 7. Quick Start Tokens and Control CSS
 
 ```css
+/* Default Dark - 60% #14141b / 30% slate surfaces / 10% #506384 pop */
 :root {
-  --background: #f2f1ed;
-  --foreground: #151514;
-  --card: #faf9f6;
-  --card-foreground: #151514;
-  --surface: #e8e6e0;
-  --surface-foreground: #151514;
-  --surface-inset: rgba(21, 21, 20, 0.035);
-  --popover: #faf9f6;
-  --popover-foreground: #151514;
-  --primary: #171716;
-  --primary-foreground: #f6f4ef;
-  --secondary: #e8e6e0;
-  --secondary-foreground: #151514;
-  --muted: #e8e6e0;
-  --muted-foreground: #6f6d67;
-  --subtle-foreground: #9a9890;
-  --accent: #e8e6e0;
-  --accent-foreground: #151514;
-  --destructive: #a2544a;
-  --destructive-foreground: #f6f4ef;
-  --border: rgba(21, 21, 20, 0.09);
-  --border-subtle: rgba(21, 21, 20, 0.05);
-  --input: rgba(21, 21, 20, 0.09);
-  --ring: #9a9890;
-  --emerald: #4f7357;
-  --emerald-bg: rgba(79, 115, 87, 0.12);
-  --crimson: #a2544a;
-  --crimson-bg: rgba(162, 84, 74, 0.13);
-  --amber: #8a6b34;
-  --amber-bg: rgba(138, 107, 52, 0.12);
-  --blue: #5c6b7a;
-  --blue-bg: rgba(92, 107, 122, 0.12);
-  --radius: 24px;
+  color-scheme: dark;
+  --bg: #14141b;
+  --bg-well: #101016;
+  --card: #1c1c26;
+  --surface: #242430;
+  --active: #2c2c3a;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.05);
+  --fg: #e8e8e2;
+  --fg-muted: #a2a5b2;
+  --fg-subtle: #9095a6;
+  --pigment: #506384;
+  --pigment-fg: #f2f4f8;
+  --pigment-muted: #e3e8f2;
+  --signal: #93add4;
+  --signal-fg: #0f1016;
+  --signal-soft: rgba(147, 173, 212, 0.14);
+  --stone: #b0afa6;
+  --stone-fg: #111016;
+  --ring: #93add4;
+  --ok: #86bf96;
+  --warn: #ddb978;
+  --err: #e28d82;
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-overlay: 10px;
+  --scrollbar-thumb: rgba(232, 232, 226, 0.18);
+  --scrollbar-track: transparent;
 }
 
-.dark {
-  --background: #08090b;
-  --foreground: #f4f4f2;
-  --card: #121316;
-  --card-foreground: #f4f4f2;
-  --surface: #17181c;
-  --surface-foreground: #f4f4f2;
-  --surface-inset: rgba(255, 255, 255, 0.035);
-  --popover: #15161a;
-  --popover-foreground: #f4f4f2;
-  --primary: #f2f1ec;
-  --primary-foreground: #0a0a0b;
-  --secondary: #17181c;
-  --secondary-foreground: #f4f4f2;
-  --muted: #17181c;
-  --muted-foreground: #8a8c92;
-  --subtle-foreground: #5f6065;
-  --accent: #17181c;
-  --accent-foreground: #f4f4f2;
-  --destructive: #c99a90;
-  --destructive-foreground: #0a0a0b;
-  --border: rgba(255, 255, 255, 0.07);
-  --border-subtle: rgba(255, 255, 255, 0.04);
-  --input: rgba(255, 255, 255, 0.07);
-  --ring: #5f6065;
-  --emerald: #a9bfa9;
-  --emerald-bg: rgba(169, 191, 169, 0.12);
-  --crimson: #c99a90;
-  --crimson-bg: rgba(194, 133, 123, 0.13);
-  --amber: #d2bd93;
-  --amber-bg: rgba(210, 189, 147, 0.12);
-  --blue: #a6b0bd;
-  --blue-bg: rgba(166, 176, 189, 0.12);
-  --radius: 24px;
-}
-```
-
-### Tailwind v4 Theme Configuration
-
-```css
-@theme {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-surface: var(--surface);
-  --color-surface-foreground: var(--surface-foreground);
-  --color-surface-inset: var(--surface-inset);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-subtle-foreground: var(--subtle-foreground);
-  --color-border: var(--border);
-  --color-border-subtle: var(--border-subtle);
-  --color-emerald: var(--emerald);
-  --color-emerald-bg: var(--emerald-bg);
-  --color-crimson: var(--crimson);
-  --color-crimson-bg: var(--crimson-bg);
-  --color-amber: var(--amber);
-  --color-amber-bg: var(--amber-bg);
-  --color-blue: var(--blue);
-  --color-blue-bg: var(--blue-bg);
-
-  --radius-xs: 2px;
-  --radius-sm: 10px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-2xl: 24px;
+/* Light Mode - Only When Explicitly Requested or Print Docs */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #e9ebf0;
+  --bg-well: #dfe2e9;
+  --card: #f2f3f6;
+  --surface: #dfe2e9;
+  --active: #d5d9e2;
+  --border: rgba(28, 31, 43, 0.12);
+  --border-subtle: rgba(28, 31, 43, 0.07);
+  --fg: #1c1f2b;
+  --fg-muted: #4b5266;
+  --fg-subtle: #575f73;
+  --pigment: #445878;
+  --pigment-fg: #f2f3f6;
+  --pigment-muted: #dce3ee;
+  --signal: #3b4f70;
+  --signal-fg: #f2f3f6;
+  --signal-soft: rgba(68, 88, 120, 0.12);
+  --stone: #d8d6cc;
+  --stone-fg: #1c1f2b;
+  --ring: #3b4f70;
+  --ok: #2f6b45;
+  --warn: #855e18;
+  --err: #a84136;
+  --scrollbar-thumb: rgba(28, 31, 43, 0.22);
+  --scrollbar-track: transparent;
 }
 
-@layer utilities {
-  .surface {
-    background-color: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 24px;
-    box-shadow: 0 28px 56px -40px rgba(0, 0, 0, 0.9);
-  }
-  .surface-inset {
-    background-color: var(--surface-inset);
-    border-radius: 16px;
-  }
-  .search-pill {
-    background-color: var(--surface-inset);
-    border: 0;
-    border-radius: 9999px;
-  }
+/* Thin token scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
-```
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
 
-### Component TSX Blueprints
+/* Focus ring */
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
-#### 1. Main Surface Card
-```tsx
-<div className="p-5 bg-card border border-border shadow-[0_28px_56px_-40px_rgba(0,0,0,0.9)] rounded-[24px]">
-  <div className="flex items-center justify-between mb-4">
-    <div className="flex items-center gap-2">
-      <div className="p-1.5 bg-surface-inset rounded-[10px] text-muted-foreground">
-        <Icon className="w-4 h-4" />
-      </div>
-      <h3 className="text-[15px] font-medium tracking-[-0.015em] text-foreground">Card Title</h3>
-    </div>
-  </div>
-  {children}
-</div>
-```
-
-#### 2. Floating Pill Navigation Bar
-```tsx
-<nav className="flex items-center gap-2 p-2 bg-card border border-border shadow-[0_28px_56px_-40px_rgba(0,0,0,0.9)] rounded-full">
-  <button className="flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full text-primary-foreground bg-primary shadow-sm transition-all duration-300 active:scale-95">
-    <Icon className="w-5 h-5" />
-  </button>
-  <button className="flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full text-muted-foreground hover:text-foreground hover:bg-surface transition-all duration-300 active:scale-95">
-    <Icon className="w-5 h-5" />
-  </button>
-</nav>
-```
-
-#### 3. Metric KPI Card
-```tsx
-<div className="p-5 flex flex-col justify-between bg-card border border-border shadow-[0_28px_56px_-40px_rgba(0,0,0,0.9)] rounded-[24px]">
-  <div className="flex items-center justify-between">
-    <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-      Label
-    </span>
-    <div className="p-1.5 bg-surface-inset rounded-[10px] text-muted-foreground">
-      <Icon className="w-4 h-4" />
-    </div>
-  </div>
-  <div className="text-[22px] font-medium tabular-nums tracking-[-0.03em] text-foreground my-1">
-    1,420
-  </div>
-  <span className="text-[11px] text-muted-foreground">
-    Subtext description
-  </span>
-</div>
-```
-
-#### 4. Hero Display Figure / Timer
-```tsx
-<div className="text-[3.5rem] sm:text-[5rem] md:text-[8rem] font-bold leading-none tracking-tighter tabular-nums text-foreground drop-shadow">
-  25:00
-</div>
-```
-
-#### 5. Semantic Icon Badges
-```tsx
-{/* Emerald (Positive / Success) */}
-<div className="p-1.5 bg-emerald-bg rounded-[10px] text-emerald">
-  <Icon className="w-4 h-4" />
-</div>
-
-{/* Amber (Warning / Active) */}
-<div className="p-1.5 bg-amber-bg rounded-[10px] text-amber">
-  <Icon className="w-4 h-4" />
-</div>
-
-{/* Crimson (Negative / Danger) */}
-<div className="p-1.5 bg-crimson-bg rounded-[10px] text-crimson">
-  <Icon className="w-4 h-4" />
-</div>
-
-{/* Blue (Info / Tag) */}
-<div className="p-1.5 bg-blue-bg rounded-[10px] text-blue">
-  <Icon className="w-4 h-4" />
-</div>
-```
-
-#### 6. Action Buttons
-```tsx
-{/* Primary CTA */}
-<button className="h-12 px-6 rounded-[12px] bg-primary text-primary-foreground font-medium shadow-md hover:shadow active:scale-95 transition-all duration-300 cursor-pointer">
-  Start Session
-</button>
-
-{/* Secondary / Outline Button */}
-<button className="h-12 px-4 rounded-[12px] border-2 border-border bg-transparent text-foreground hover:bg-secondary hover:border-border/80 active:scale-95 transition-all duration-300 cursor-pointer">
-  Settings
-</button>
-```
-
-#### 7. Search and Filter Bar
-```tsx
-<div className="flex items-center gap-2 px-4 h-11 bg-surface-inset rounded-full border-0">
-  <SearchIcon className="w-4 h-4 text-muted-foreground shrink-0" />
-  <input
-    type="text"
-    placeholder="Search..."
-    className="w-full bg-transparent text-sm text-foreground placeholder:text-subtle-foreground focus:outline-none border-0"
-  />
-</div>
+/* Token-styled range track - update --pct inline on load and input */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--pigment) var(--pct, 50%), var(--active) var(--pct, 50%));
+}
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--pigment) var(--pct, 50%), var(--active) var(--pct, 50%));
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 9999px;
+  background: var(--fg);
+  border: 0;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--fg);
+  border: 0;
+}
 ```

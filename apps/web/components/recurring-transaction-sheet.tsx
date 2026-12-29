@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { useMutation, useQuery } from "convex/react"
 import { useAuth } from "@clerk/nextjs"
 import type { FunctionReference } from "convex/server"
@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DynamicIcon } from "@/components/dynamic-icon"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { currencies } from "@/lib/constants"
@@ -77,25 +76,19 @@ const FREQUENCY_OPTIONS = [
   { value: "yearly", label: "Yearly" },
 ]
 
-interface RecurringFormContentProps {
-  editing?: RecurringTransactionDoc | null
-  defaultType: TransactionType
-  onClose: () => void
-}
-
 function RecurringFormContent({
   editing,
   defaultType,
   onClose,
-}: RecurringFormContentProps) {
+}: {
+  editing?: RecurringTransactionDoc | null
+  defaultType: TransactionType
+  onClose: () => void
+}) {
   const { isSignedIn } = useAuth()
   const create = useMutation(recurringApi.create)
   const update = useMutation(recurringApi.update)
-
-  const accounts = useQuery(
-    api.accounts.list,
-    isSignedIn ? {} : "skip"
-  )
+  const accounts = useQuery(api.accounts.list, isSignedIn ? {} : "skip")
 
   const [name, setName] = useState(editing?.name || "")
   const [type, setType] = useState<TransactionType>(
@@ -123,10 +116,6 @@ function RecurringFormContent({
   const [isSaving, setIsSaving] = useState(false)
 
   const categoryOptions = type === "income" ? incomeCategories : expenseCategories
-  const activeCategory = useMemo(
-    () => financeCategoryMeta(type === "transfer" ? "transfer" : category),
-    [category, type]
-  )
 
   const handleTypeChange = (next: TransactionType) => {
     setType(next)
@@ -152,33 +141,21 @@ function RecurringFormContent({
   const handleSubmit = async () => {
     const trimmedName = name.trim()
     if (!trimmedName) {
-      toast.error("Please enter a name")
+      toast.error("Enter a name")
       return
     }
-
     const parsed = parseFloat(amount)
     if (isNaN(parsed) || parsed <= 0) {
-      toast.error("Please enter a valid amount")
+      toast.error("Enter a valid amount")
       return
     }
-
-    if (!startDate) {
-      toast.error("Please select a start date")
+    if (!startDate || !nextDueDate) {
+      toast.error("Select dates")
       return
     }
-
-    if (!nextDueDate) {
-      toast.error("Please select a next due date")
-      return
-    }
-
     if (type === "transfer") {
-      if (!accountId || !toAccountId) {
-        toast.error("Pick both source and destination accounts for a transfer")
-        return
-      }
-      if (accountId === toAccountId) {
-        toast.error("Transfer accounts must be different")
+      if (!accountId || !toAccountId || accountId === toAccountId) {
+        toast.error("Pick two different accounts for a transfer")
         return
       }
     }
@@ -200,12 +177,15 @@ function RecurringFormContent({
           startDate,
           nextDueDate,
           accountId: accountId ? (accountId as Id<"accounts">) : null,
-          toAccountId: type === "transfer" && toAccountId ? (toAccountId as Id<"accounts">) : null,
+          toAccountId:
+            type === "transfer" && toAccountId
+              ? (toAccountId as Id<"accounts">)
+              : null,
           note: note.trim() || null,
           icon: meta.icon,
           color: meta.color,
         })
-        toast.success("Recurring transaction updated")
+        toast.success("Rule updated")
       } else {
         await create({
           name: trimmedName,
@@ -217,17 +197,20 @@ function RecurringFormContent({
           startDate,
           nextDueDate,
           accountId: accountId ? (accountId as Id<"accounts">) : undefined,
-          toAccountId: type === "transfer" && toAccountId ? (toAccountId as Id<"accounts">) : undefined,
+          toAccountId:
+            type === "transfer" && toAccountId
+              ? (toAccountId as Id<"accounts">)
+              : undefined,
           note: note.trim() || undefined,
           icon: meta.icon,
           color: meta.color,
           isActive: true,
         })
-        toast.success("Recurring transaction created")
+        toast.success("Rule created")
       }
       onClose()
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to save recurring transaction"
+      const msg = err instanceof Error ? err.message : "Failed to save rule"
       toast.error(msg)
     } finally {
       setIsSaving(false)
@@ -236,21 +219,20 @@ function RecurringFormContent({
 
   return (
     <>
-      <SheetHeader className="flex-row items-center justify-between border-b border-border p-4">
-        <SheetTitle>{editing ? "Edit Recurring Transaction" : "New Recurring Transaction"}</SheetTitle>
+      <SheetHeader className="flex-row items-center justify-between border-b border-border-subtle px-5 py-4">
+        <SheetTitle>{editing ? "Edit rule" : "New recurring rule"}</SheetTitle>
         <Button
           variant="ghost"
           size="icon-sm"
           onClick={onClose}
-          className="cursor-pointer"
+          aria-label="Close"
         >
           <X className="size-4" />
         </Button>
       </SheetHeader>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
-        {/* Type Toggle */}
-        <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-foreground/[0.03] p-1">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="flex items-center gap-5 border-b border-border-subtle pb-3">
           {(
             [
               { value: "expense", label: "Expense" },
@@ -262,11 +244,12 @@ function RecurringFormContent({
               key={t.value}
               type="button"
               onClick={() => handleTypeChange(t.value)}
+              aria-pressed={type === t.value}
               className={cn(
-                "rounded-xl py-2 text-xs font-medium transition-all active:scale-95 cursor-pointer",
+                "inline-flex min-h-[28px] items-center border-b pb-0.5 text-[13px] transition-colors",
                 type === t.value
-                  ? "bg-foreground text-background shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "border-fg font-medium text-fg"
+                  : "border-transparent text-fg-subtle hover:text-fg"
               )}
             >
               {t.label}
@@ -274,35 +257,35 @@ function RecurringFormContent({
           ))}
         </div>
 
-        {/* Name */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-foreground">Name</label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[12px] text-fg-muted">Name</span>
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Salary, Apartment Rent, Car Loan EMI"
-            className="h-10 text-xs"
+            placeholder="Apartment rent"
           />
-        </div>
+        </label>
 
-        {/* Amount & Currency */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-foreground">Amount & Currency</label>
-          <div className="flex items-center gap-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-fg-muted">Amount</span>
             <Input
               type="number"
-              placeholder="0.00"
+              placeholder="0"
               step="0.01"
               min="0"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="text-base font-medium h-10 numeral flex-1"
+              className="numeral"
               inputMode="decimal"
             />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-fg-muted">Currency</span>
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              className="flex h-10 w-24 shrink-0 rounded-xl border border-border bg-foreground/[0.03] px-2 text-xs font-medium"
+              className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
             >
               {currencies.map((c) => (
                 <option key={c.value} value={c.value}>
@@ -310,111 +293,96 @@ function RecurringFormContent({
                 </option>
               ))}
             </select>
-          </div>
+          </label>
         </div>
 
-        {/* Frequency */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-foreground">Frequency</label>
-          <div className="grid grid-cols-5 gap-1 rounded-xl border border-border bg-foreground/[0.03] p-1">
-            {FREQUENCY_OPTIONS.map((f) => (
-              <button
-                key={f.value}
-                type="button"
-                onClick={() => setFrequency(f.value)}
-                className={cn(
-                  "rounded-lg py-1.5 text-[11px] font-medium transition-all active:scale-95 cursor-pointer text-center",
-                  frequency === f.value
-                    ? "bg-foreground text-background shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Category (if not transfer) */}
-        {type !== "transfer" && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-foreground">Category</label>
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <DynamicIcon name={activeCategory.icon} className="size-3.5" />
-                <span>{activeCategory.label}</span>
-              </div>
-            </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-fg-muted">Frequency</span>
             <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="flex h-10 w-full rounded-xl border border-border bg-foreground/[0.03] px-3 text-xs"
+              value={frequency}
+              onChange={(e) => setFrequency(e.target.value)}
+              className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
             >
-              {categoryOptions.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
+              {FREQUENCY_OPTIONS.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
                 </option>
               ))}
             </select>
-          </div>
-        )}
+          </label>
+          {type !== "transfer" && (
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-fg-muted">Category</span>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
+              >
+                {categoryOptions.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
 
-        {/* Accounts */}
         {type === "transfer" ? (
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground">From Account</label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-fg-muted">From account</span>
               <select
                 value={accountId}
                 onChange={(e) => handleAccountChange(e.target.value)}
-                className="flex h-10 w-full rounded-xl border border-border bg-foreground/[0.03] px-3 text-xs"
+                className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
               >
                 <option value="">Select source</option>
                 {accounts?.map((a) => (
                   <option key={a._id} value={a._id}>
-                    {a.name} ({a.currency})
+                    {a.name}
                   </option>
                 ))}
               </select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground">To Account</label>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-fg-muted">To account</span>
               <select
                 value={toAccountId}
                 onChange={(e) => setToAccountId(e.target.value)}
-                className="flex h-10 w-full rounded-xl border border-border bg-foreground/[0.03] px-3 text-xs"
+                className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
               >
                 <option value="">Select destination</option>
                 {accounts?.map((a) => (
                   <option key={a._id} value={a._id}>
-                    {a.name} ({a.currency})
+                    {a.name}
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
           </div>
         ) : (
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-foreground">Account (Optional)</label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-fg-muted">Account</span>
             <select
               value={accountId}
               onChange={(e) => handleAccountChange(e.target.value)}
-              className="flex h-10 w-full rounded-xl border border-border bg-foreground/[0.03] px-3 text-xs"
+              className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
             >
-              <option value="">None / Unassigned</option>
+              <option value="">None</option>
               {accounts?.map((a) => (
                 <option key={a._id} value={a._id}>
-                  {a.name} ({a.currency})
+                  {a.name}
                 </option>
               ))}
             </select>
-          </div>
+          </label>
         )}
 
-        {/* Start Date & Next Due Date */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-foreground">Start Date</label>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-fg-muted">Start date</span>
             <Input
               type="date"
               value={startDate}
@@ -425,49 +393,36 @@ function RecurringFormContent({
                   setNextDueDate(val)
                 }
               }}
-              className="h-10 text-xs"
+              className="numeral"
             />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-foreground">Next Due Date</label>
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-fg-muted">Next due date</span>
             <Input
               type="date"
               value={nextDueDate}
               onChange={(e) => setNextDueDate(e.target.value)}
-              className="h-10 text-xs"
+              className="numeral"
             />
-          </div>
+          </label>
         </div>
 
-        {/* Note */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-foreground">Note (Optional)</label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[12px] text-fg-muted">Note</span>
           <Input
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Additional details or reference..."
-            className="h-10 text-xs"
+            placeholder="Optional note"
           />
-        </div>
+        </label>
       </div>
 
-      {/* Footer */}
-      <div className="border-t border-border p-4 flex items-center justify-end gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onClose}
-          className="cursor-pointer"
-        >
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border-subtle px-5 py-4">
+        <Button variant="outline" size="sm" onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          size="sm"
-          onClick={handleSubmit}
-          disabled={isSaving}
-          className="cursor-pointer"
-        >
-          {isSaving ? "Saving..." : editing ? "Save Changes" : "Create Recurring Rule"}
+        <Button size="sm" onClick={handleSubmit} disabled={isSaving}>
+          {isSaving ? "Saving..." : editing ? "Save changes" : "Create rule"}
         </Button>
       </div>
     </>
@@ -484,7 +439,7 @@ export function RecurringTransactionSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="rounded-t-2xl max-h-[92vh] overflow-hidden flex flex-col sm:max-w-xl sm:mx-auto"
+        className="flex max-h-[90vh] flex-col overflow-hidden rounded-t-[10px]"
         showCloseButton={false}
       >
         {open && (

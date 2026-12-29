@@ -14,7 +14,6 @@ import {
 } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DynamicIcon } from "@/components/dynamic-icon"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { currencies } from "@/lib/constants"
@@ -24,7 +23,6 @@ import {
   incomeCategories,
   financeCategoryMeta,
   mapSubscriptionCategoryToFinanceCategory,
-  accountTypes,
   todayKey,
 } from "@/lib/finance"
 
@@ -87,7 +85,7 @@ export function AddTransactionSheet({
     }
   }
 
-    const handleSelectSubscription = (subId: string) => {
+  const handleSelectSubscription = (subId: string) => {
     setSubscriptionId(subId)
     if (subId) {
       const s = subscriptions?.find((sub) => sub._id === subId)
@@ -104,15 +102,15 @@ export function AddTransactionSheet({
   const handleSubmit = async () => {
     const parsed = parseFloat(amount)
     if (isNaN(parsed) || parsed <= 0) {
-      toast.error("Please enter a valid amount")
+      toast.error("Enter a valid amount")
       return
     }
     if (!date) {
-      toast.error("Please select a date")
+      toast.error("Select a date")
       return
     }
     if (!accountId) {
-      toast.error("Please select an account")
+      toast.error("Select an account")
       return
     }
     if (type === "transfer" && (!toAccountId || accountId === toAccountId)) {
@@ -132,21 +130,24 @@ export function AddTransactionSheet({
         note: note || undefined,
         accountId: accountId as Id<"accounts">,
         toAccountId:
-          type === "transfer"
-            ? (toAccountId as Id<"accounts">)
-            : undefined,
-        subscriptionId:
-          subscriptionId ? (subscriptionId as Id<"subscriptions">) : undefined,
+          type === "transfer" ? (toAccountId as Id<"accounts">) : undefined,
+        subscriptionId: subscriptionId
+          ? (subscriptionId as Id<"subscriptions">)
+          : undefined,
         icon: activeCategory.icon,
         color: activeCategory.color,
       })
       toast.success(
-        type === "income" ? "Income added" : type === "transfer" ? "Transfer recorded" : "Expense added"
+        type === "income"
+          ? "Income saved"
+          : type === "transfer"
+            ? "Transfer saved"
+            : "Expense saved"
       )
       resetForm()
       onOpenChange(false)
     } catch {
-      toast.error("Failed to save transaction")
+      toast.error("Failed to save entry")
     } finally {
       setIsSaving(false)
     }
@@ -160,9 +161,13 @@ export function AddTransactionSheet({
         onOpenChange(o)
       }}
     >
-      <SheetContent side="bottom" className="rounded-t-2xl max-h-[90vh] overflow-hidden flex flex-col" showCloseButton={false}>
-        <SheetHeader className="flex-row items-center justify-between border-b border-border p-4">
-          <SheetTitle>Add Transaction</SheetTitle>
+      <SheetContent
+        side="bottom"
+        className="flex max-h-[90vh] flex-col overflow-hidden rounded-t-[10px]"
+        showCloseButton={false}
+      >
+        <SheetHeader className="flex-row items-center justify-between border-b border-border-subtle px-5 py-4">
+          <SheetTitle>Add entry</SheetTitle>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -170,13 +175,14 @@ export function AddTransactionSheet({
               resetForm()
               onOpenChange(false)
             }}
+            aria-label="Close"
           >
             <X className="size-4" />
           </Button>
         </SheetHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
-          <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-foreground/[0.03] p-1">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+          <div className="flex items-center gap-5 border-b border-border-subtle pb-3">
             {(
               [
                 { value: "expense", label: "Expense" },
@@ -188,11 +194,12 @@ export function AddTransactionSheet({
                 key={t.value}
                 type="button"
                 onClick={() => handleTypeChange(t.value)}
+                aria-pressed={type === t.value}
                 className={cn(
-                  "rounded-xl py-2 text-xs font-medium transition-all cursor-pointer",
+                  "inline-flex min-h-[28px] items-center border-b pb-0.5 text-[13px] transition-colors",
                   type === t.value
-                    ? "bg-foreground text-background shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "border-fg font-medium text-fg"
+                    : "border-transparent text-fg-subtle hover:text-fg"
                 )}
               >
                 {t.label}
@@ -200,143 +207,139 @@ export function AddTransactionSheet({
             ))}
           </div>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Amount</label>
-            <div className="flex items-center gap-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-fg-muted">
+                Amount{" "}
+                {accounts?.find((a) => a._id === accountId)?.currency ||
+                  currencies[0]?.value}
+              </span>
               <Input
                 type="number"
-                placeholder="0.00"
+                placeholder="0"
                 step="0.01"
                 min="0"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="text-lg font-bold h-12"
+                className="numeral"
                 inputMode="decimal"
               />
-              <span className="text-xs font-semibold text-muted-foreground shrink-0 w-10 text-right">
-                {accounts?.find((a) => a._id === accountId)?.currency || currencies[0]?.value}
-              </span>
-            </div>
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-fg-muted">Date</span>
+              <Input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="numeral"
+              />
+            </label>
           </div>
 
           {type !== "transfer" && (
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Category</label>
-              <div className="grid grid-cols-4 gap-2">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-fg-muted">Category</span>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
+              >
                 {categoryOptions.map((c) => (
-                  <button
-                    key={c.value}
-                    type="button"
-                    onClick={() => setCategory(c.value)}
-                    className={cn(
-                      "flex flex-col items-center gap-1.5 rounded-xl border-2 p-2.5 transition-all cursor-pointer",
-                      category === c.value
-                        ? "border-foreground bg-muted shadow-xs"
-                        : "border-border bg-background hover:border-foreground/40"
-                    )}
-                  >
-                    <span className="flex size-8 items-center justify-center rounded-lg border border-border bg-foreground/[0.05] text-foreground">
-                      <DynamicIcon name={c.icon} className="size-4" />
-                    </span>
-                    <span className="text-[10px] font-medium leading-tight text-center">
-                      {c.label}
-                    </span>
-                  </button>
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
                 ))}
-              </div>
-            </div>
+              </select>
+            </label>
           )}
 
-          <div className={cn("grid gap-3", type === "transfer" ? "grid-cols-2" : "grid-cols-1")}>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">
-                {type === "transfer" ? "From Account" : "Account"}
-              </label>
+          <div
+            className={cn(
+              "grid gap-3",
+              type === "transfer" ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"
+            )}
+          >
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-fg-muted">
+                {type === "transfer" ? "From account" : "Account"}
+              </span>
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
-                className="flex h-9 w-full rounded-xl border border-border bg-foreground/[0.03] px-3 text-sm"
+                className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
               >
                 <option value="">Select account</option>
                 {accounts?.map((a) => (
                   <option key={a._id} value={a._id}>
-                    {a.name} · {a.currency}
+                    {a.name} {a.currency}
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
+
             {type === "transfer" && (
-              <div className="space-y-2">
-                <label className="text-sm font-medium">To Account</label>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12px] text-fg-muted">To account</span>
                 <select
                   value={toAccountId}
                   onChange={(e) => setToAccountId(e.target.value)}
-                  className="flex h-9 w-full rounded-xl border border-border bg-foreground/[0.03] px-3 text-sm"
+                  className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
                 >
                   <option value="">Select destination</option>
                   {accounts
                     ?.filter((a) => a._id !== accountId)
                     .map((a) => (
                       <option key={a._id} value={a._id}>
-                        {a.name} · {a.currency}
+                        {a.name} {a.currency}
                       </option>
                     ))}
                 </select>
-              </div>
+              </label>
             )}
           </div>
 
           {type === "expense" && subscriptions && subscriptions.length > 0 && (
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Link Subscription (Optional)</label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-fg-muted">Link bill</span>
               <select
                 value={subscriptionId}
                 onChange={(e) => handleSelectSubscription(e.target.value)}
-                className="flex h-9 w-full rounded-xl border border-border bg-foreground/[0.03] px-3 text-sm"
+                className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
               >
-                <option value="">None (Standalone Expense)</option>
+                <option value="">None</option>
                 {subscriptions.map((s) => (
                   <option key={s._id} value={s._id}>
-                    {s.name} ({s.currency} {s.price})
+                    {s.name} {s.currency} {s.price}
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
           )}
 
-          {accounts !== undefined && accounts.length === 0 && (
-            <p className="text-[11px] text-muted-foreground">
-              Tip: create an account under Accounts to track balances per wallet, bank, or card. ({accountTypes.length} account types supported.)
-            </p>
-          )}
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Date</label>
-              <Input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Note (Optional)</label>
-              <Input
-                placeholder={type === "income" ? "e.g. March salary" : "e.g. Lunch with team"}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </div>
-          </div>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-fg-muted">Note</span>
+            <Input
+              placeholder={type === "income" ? "October payroll" : "Coffee"}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
         </div>
 
-        <div className="shrink-0 border-t border-border p-4">
+        <div className="shrink-0 border-t border-border-subtle px-5 py-4">
           <Button
-            className="w-full cursor-pointer"
+            className="w-full"
             onClick={handleSubmit}
-            disabled={isSaving || !amount || !date || !accountId || (type === "transfer" && !toAccountId)}
+            disabled={
+              isSaving ||
+              !amount ||
+              !date ||
+              !accountId ||
+              (type === "transfer" && !toAccountId)
+            }
           >
-            {isSaving ? "Saving..." : type === "income" ? "Add Income" : type === "transfer" ? "Record Transfer" : "Add Expense"}
+            {isSaving ? "Saving..." : "Save entry"}
           </Button>
         </div>
       </SheetContent>

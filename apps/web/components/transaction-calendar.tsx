@@ -2,12 +2,8 @@
 
 import { useMemo } from "react"
 import Link from "next/link"
-import { ChevronRight } from "lucide-react"
-import { DynamicIcon } from "@/components/dynamic-icon"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { convertCurrency, formatCurrencyAmount } from "@/lib/currency"
-import { financeCategoryMeta } from "@/lib/finance"
-import { cn } from "@/lib/utils"
 
 interface TransactionCalendarProps {
   transactions: Array<{
@@ -33,7 +29,7 @@ export function TransactionCalendar({ transactions }: TransactionCalendarProps) 
       label: string
       income: number
       expense: number
-      items: TransactionCalendarProps["transactions"]
+      count: number
     }> = []
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
@@ -42,16 +38,25 @@ export function TransactionCalendar({ transactions }: TransactionCalendarProps) 
       let income = 0
       let expense = 0
       for (const t of items) {
-        const converted = convertCurrency(t.amount, t.currency, primaryCurrency, rates)
+        const converted = convertCurrency(
+          t.amount,
+          t.currency,
+          primaryCurrency,
+          rates
+        )
         if (t.type === "income") income += converted
         else if (t.type === "expense") expense += converted
       }
       days.push({
         date: key,
-        label: d.toLocaleDateString("en-US", { weekday: "short", month: "numeric", day: "numeric" }),
+        label: d.toLocaleDateString("en-US", {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+        }),
         income,
         expense,
-        items,
+        count: items.length,
       })
     }
     return days
@@ -60,82 +65,55 @@ export function TransactionCalendar({ transactions }: TransactionCalendarProps) 
   const maxFlow = Math.max(1, ...dailyTotals.map((d) => d.income + d.expense))
 
   return (
-    <div className="surface">
-      <div className="flex items-center justify-between border-b border-border p-4">
-        <div>
-          <p className="label mb-1.5">Cash flow</p>
-          <h3 className="text-sm font-medium">Last 7 days</h3>
-          <p className="text-xs text-muted-foreground">
-            Logged income and expenses per day
-          </p>
-        </div>
+    <section className="flex flex-col gap-4">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="label">Last 7 days</h2>
         <Link
           href="/transactions"
-          className="flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          className="text-[12px] text-fg-muted transition-colors hover:text-fg"
         >
-          All <ChevronRight className="size-3.5" />
+          Ledger
         </Link>
       </div>
-      <div className="p-4 space-y-3">
+
+      <div className="flex flex-col">
         {dailyTotals.map((d) => (
-          <div key={d.date}>
-            <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-medium">{d.label}</span>
-              <span className="numeral text-muted-foreground">
-                {d.items.length === 0 ? (
-                  "—"
+          <div
+            key={d.date}
+            className="flex flex-col gap-2 border-b border-border-subtle py-3"
+          >
+            <div className="flex items-baseline justify-between gap-3 text-[12px]">
+              <span className="text-fg">{d.label}</span>
+              <span className="numeral text-fg-muted">
+                {d.count === 0 ? (
+                  "0"
                 ) : (
                   <>
-                    <span className="text-positive font-medium">
+                    <span className="text-ok">
                       +{formatCurrencyAmount(d.income, primaryCurrency)}
                     </span>{" "}
-                    <span className="text-negative font-medium">
+                    <span>
                       -{formatCurrencyAmount(d.expense, primaryCurrency)}
                     </span>
                   </>
                 )}
               </span>
             </div>
-            <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-foreground/[0.05]">
+            <div className="flex h-[3px] gap-0.5 overflow-hidden rounded-[2px] bg-active">
               <div
-                className="h-full rounded-full bg-positive/70 transition-all"
+                className="h-full rounded-[2px] bg-signal"
                 style={{ width: `${((d.income / maxFlow) * 100).toFixed(1)}%` }}
               />
               <div
-                className="h-full rounded-full bg-negative/60 transition-all"
-                style={{ width: `${((d.expense / maxFlow) * 100).toFixed(1)}%` }}
+                className="h-full rounded-[2px] bg-pigment"
+                style={{
+                  width: `${((d.expense / maxFlow) * 100).toFixed(1)}%`,
+                }}
               />
             </div>
-            {d.items.length > 0 && (
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {d.items.slice(0, 6).map((t) => {
-                  const meta = financeCategoryMeta(t.category)
-                  return (
-                    <span
-                      key={t._id}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full border border-border bg-foreground/[0.03] px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-                      )}
-                      title={`${t.note || meta.label} · ${t.date}`}
-                    >
-                      <DynamicIcon
-                        name={t.icon || meta.icon}
-                        className="size-3 text-foreground/80"
-                      />
-                      <span className="max-w-24 truncate">{t.note || meta.label}</span>
-                    </span>
-                  )
-                })}
-                {d.items.length > 6 && (
-                  <span className="text-[10px] text-muted-foreground">
-                    +{d.items.length - 6} more
-                  </span>
-                )}
-              </div>
-            )}
           </div>
         ))}
       </div>
-    </div>
+    </section>
   )
 }

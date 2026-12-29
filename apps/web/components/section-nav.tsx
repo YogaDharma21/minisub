@@ -13,17 +13,17 @@ interface SectionTabsProps {
 interface SectionHeaderProps {
   title: string
   tabs: SectionTab[]
-  eyebrow?: string
+  action?: React.ReactNode
 }
 
-export function SectionHeader({ title, tabs, eyebrow }: SectionHeaderProps) {
+export function SectionHeader({ title, tabs, action }: SectionHeaderProps) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="space-y-2">
-        {eyebrow ? <p className="label">{eyebrow}</p> : null}
-        <h1 className="page-title text-foreground">{title}</h1>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3">
+      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
+        <h1 className="page-title text-fg">{title}</h1>
+        <SectionTabs tabs={tabs} />
       </div>
-      <SectionTabs tabs={tabs} />
+      {action ? <div className="flex items-center gap-2 shrink-0">{action}</div> : null}
     </div>
   )
 }
@@ -34,13 +34,9 @@ export function SectionTabs({ tabs, className }: SectionTabsProps) {
   return (
     <nav
       aria-label="Section"
-      className={cn(
-        "quiet-scroll flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-card/70 p-1 backdrop-blur-md",
-        className
-      )}
+      className={cn("flex flex-wrap items-center gap-4", className)}
     >
       {tabs.map((tab) => {
-        const Icon = tab.icon
         const isActive =
           pathname === tab.href || pathname.startsWith(`${tab.href}/`)
         return (
@@ -49,14 +45,13 @@ export function SectionTabs({ tabs, className }: SectionTabsProps) {
             href={tab.href}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-medium tracking-wide transition-colors",
+              "inline-flex min-h-[28px] shrink-0 items-center whitespace-nowrap border-b pb-0.5 text-[13px] transition-colors",
               isActive
-                ? "bg-foreground text-background shadow-sm"
-                : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+                ? "border-fg font-medium text-fg"
+                : "border-transparent text-fg-subtle hover:text-fg"
             )}
           >
-            <Icon className="size-3.5" />
-            <span>{tab.label}</span>
+            {tab.label}
           </Link>
         )
       })}

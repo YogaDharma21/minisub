@@ -13,10 +13,9 @@ import {
 } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DynamicIcon } from "@/components/dynamic-icon"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import { currencies, colorPresets, getContrastTextColor } from "@/lib/constants"
+import { currencies, colorPresets } from "@/lib/constants"
 import { accountTypes } from "@/lib/finance"
 
 interface AddAccountSheetProps {
@@ -34,7 +33,11 @@ interface AddAccountSheetProps {
   } | null
 }
 
-export function AddAccountSheet({ open, onOpenChange, editing }: AddAccountSheetProps) {
+export function AddAccountSheet({
+  open,
+  onOpenChange,
+  editing,
+}: AddAccountSheetProps) {
   const create = useMutation(api.accounts.create)
   const update = useMutation(api.accounts.update)
 
@@ -44,7 +47,7 @@ export function AddAccountSheet({ open, onOpenChange, editing }: AddAccountSheet
   const [currency, setCurrency] = useState(editing?.currency || "IDR")
   const [last4, setLast4] = useState(editing?.last4 || "")
   const [selectedIcon, setSelectedIcon] = useState(editing?.icon || "Wallet")
-  const [selectedColor, setSelectedColor] = useState(editing?.color || "#6366F1")
+  const [selectedColor, setSelectedColor] = useState(editing?.color || "#506384")
   const [isSaving, setIsSaving] = useState(false)
 
   const resetForm = () => {
@@ -54,17 +57,17 @@ export function AddAccountSheet({ open, onOpenChange, editing }: AddAccountSheet
     setCurrency("IDR")
     setLast4("")
     setSelectedIcon("Wallet")
-    setSelectedColor("#6366F1")
+    setSelectedColor("#506384")
   }
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      toast.error("Please enter an account name")
+      toast.error("Enter an account name")
       return
     }
     const parsed = parseFloat(balance || "0")
     if (isNaN(parsed)) {
-      toast.error("Please enter a valid balance")
+      toast.error("Enter a valid balance")
       return
     }
     setIsSaving(true)
@@ -91,7 +94,7 @@ export function AddAccountSheet({ open, onOpenChange, editing }: AddAccountSheet
           color: selectedColor,
           last4: last4 || undefined,
         })
-        toast.success(`Added ${name.trim()} account`)
+        toast.success(`Added ${name.trim()}`)
       }
       resetForm()
       onOpenChange(false)
@@ -110,9 +113,13 @@ export function AddAccountSheet({ open, onOpenChange, editing }: AddAccountSheet
         onOpenChange(o)
       }}
     >
-      <SheetContent side="bottom" className="rounded-t-2xl max-h-[90vh] overflow-hidden flex flex-col" showCloseButton={false}>
-        <SheetHeader className="flex-row items-center justify-between border-b border-border p-4">
-          <SheetTitle>{editing ? "Edit Account" : "Add Account"}</SheetTitle>
+      <SheetContent
+        side="bottom"
+        className="flex max-h-[90vh] flex-col overflow-hidden rounded-t-[10px]"
+        showCloseButton={false}
+      >
+        <SheetHeader className="flex-row items-center justify-between border-b border-border-subtle px-5 py-4">
+          <SheetTitle>{editing ? "Edit account" : "Add account"}</SheetTitle>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -120,94 +127,49 @@ export function AddAccountSheet({ open, onOpenChange, editing }: AddAccountSheet
               resetForm()
               onOpenChange(false)
             }}
+            aria-label="Close"
           >
             <X className="size-4" />
           </Button>
         </SheetHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
-          <div className="flex items-center gap-3 rounded-2xl border border-border bg-foreground/[0.03] p-3.5">
-            <div
-              className="flex size-10 items-center justify-center rounded-xl shadow-xs"
-              style={{ backgroundColor: selectedColor }}
-            >
-              <DynamicIcon
-                name={selectedIcon}
-                className="size-5"
-                style={{ color: getContrastTextColor(selectedColor) }}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {colorPresets.slice(0, 8).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setSelectedColor(c)}
-                  className={cn(
-                    "size-6 rounded-full border-2 transition-all cursor-pointer",
-                    selectedColor.toLowerCase() === c.toLowerCase()
-                      ? "border-primary ring-2 ring-primary/30 scale-110"
-                      : "border-transparent"
-                  )}
-                  style={{ backgroundColor: c }}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Account Type</label>
-            <div className="grid grid-cols-4 gap-2">
-              {accountTypes.map((t) => (
-                <button
-                  key={t.value}
-                  type="button"
-                  onClick={() => {
-                    setType(t.value)
-                    setSelectedIcon(t.icon)
-                  }}
-                  className={cn(
-                    "flex flex-col items-center gap-1 rounded-xl border-2 p-2 transition-all cursor-pointer",
-                    type === t.value
-                      ? "border-foreground bg-muted shadow-xs"
-                      : "border-border bg-background hover:border-foreground/40"
-                  )}
-                >
-                  <DynamicIcon name={t.icon} className="size-4 text-foreground" />
-                  <span className="text-[10px] font-medium text-center leading-tight">
-                    {t.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Account Name</label>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-fg-muted">Name</span>
             <Input
-              placeholder="e.g. BCA Checking, Cash Wallet"
+              placeholder="BCA Checking"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-          </div>
+          </label>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Current Balance</label>
-              <Input
-                type="number"
-                placeholder="0.00"
-                step="0.01"
-                value={balance}
-                onChange={(e) => setBalance(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Currency</label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-fg-muted">Type</span>
+              <select
+                value={type}
+                onChange={(e) => {
+                  const next = e.target.value
+                  setType(next)
+                  const match = accountTypes.find((t) => t.value === next)
+                  if (match) setSelectedIcon(match.icon)
+                }}
+                className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
+              >
+                {accountTypes.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-fg-muted">Currency</span>
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="flex h-9 w-full rounded-xl border border-border bg-foreground/[0.03] px-3 text-sm"
+                className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
               >
                 {currencies.map((c) => (
                   <option key={c.value} value={c.value}>
@@ -215,27 +177,65 @@ export function AddAccountSheet({ open, onOpenChange, editing }: AddAccountSheet
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Last 4 Digits (Optional)</label>
-            <Input
-              placeholder="e.g. 4242"
-              maxLength={4}
-              value={last4}
-              onChange={(e) => setLast4(e.target.value.replace(/[^0-9]/g, ""))}
-            />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-fg-muted">Balance</span>
+              <Input
+                type="number"
+                inputMode="decimal"
+                placeholder="0"
+                step="0.01"
+                value={balance}
+                onChange={(e) => setBalance(e.target.value)}
+                className="numeral"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-fg-muted">Last 4 digits</span>
+              <Input
+                placeholder="4242"
+                maxLength={4}
+                inputMode="numeric"
+                value={last4}
+                onChange={(e) => setLast4(e.target.value.replace(/[^0-9]/g, ""))}
+                className="numeral"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span className="text-[12px] text-fg-muted">Swatch</span>
+            <div className="flex flex-wrap gap-2">
+              {colorPresets.slice(0, 8).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setSelectedColor(c)}
+                  aria-label={`Select color ${c}`}
+                  aria-pressed={selectedColor.toLowerCase() === c.toLowerCase()}
+                  className={cn(
+                    "size-6 rounded-[6px] transition-all",
+                    selectedColor.toLowerCase() === c.toLowerCase() &&
+                      "outline-2 outline-offset-2 outline-fg"
+                  )}
+                  style={{ backgroundColor: c }}
+                />
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="shrink-0 border-t border-border p-4">
+        <div className="shrink-0 border-t border-border-subtle px-5 py-4">
           <Button
-            className="w-full cursor-pointer"
+            className="w-full"
             onClick={handleSubmit}
             disabled={isSaving || !name.trim()}
           >
-            {isSaving ? "Saving..." : editing ? "Save Changes" : "Add Account"}
+            {isSaving ? "Saving..." : editing ? "Save changes" : "Add account"}
           </Button>
         </div>
       </SheetContent>

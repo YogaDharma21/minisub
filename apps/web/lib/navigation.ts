@@ -23,17 +23,17 @@ export interface PrimaryNavItem {
 }
 
 export const moneyTabs: SectionTab[] = [
-  { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
+  { href: "/transactions", label: "Ledger", icon: ArrowLeftRight },
   { href: "/accounts", label: "Accounts", icon: Wallet },
 ]
 
 export const subscriptionTabs: SectionTab[] = [
-  { href: "/subscriptions", label: "Tracker", icon: Repeat },
+  { href: "/subscriptions", label: "List", icon: Repeat },
   { href: "/calendar", label: "Calendar", icon: Calendar },
 ]
 
 export const insightTabs: SectionTab[] = [
-  { href: "/stats", label: "Analytics", icon: BarChart3 },
+  { href: "/stats", label: "Trends", icon: BarChart3 },
   { href: "/budgets", label: "Budgets", icon: PiggyBank },
 ]
 
@@ -47,7 +47,7 @@ export const primaryNav: PrimaryNavItem[] = [
   },
   {
     href: "/subscriptions",
-    label: "Subscriptions",
+    label: "Bills",
     icon: Repeat,
     match: ["/subscriptions", "/calendar"],
   },

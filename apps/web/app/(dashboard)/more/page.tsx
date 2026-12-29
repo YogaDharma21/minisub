@@ -1,39 +1,33 @@
 "use client"
 
 import { useState, useRef } from "react"
-import Image from "next/image"
 import { useQuery, useMutation, useConvex } from "convex/react"
 import { useAuth, useUser, useClerk } from "@clerk/nextjs"
-import { useTheme } from "next-themes"
 import { api } from "@/convex/_generated/api"
-import {
-  SlidersHorizontal,
-  Download,
-  Upload,
-  Info,
-  Trash2,
-  ChevronRight,
-  FileJson,
-  FileSpreadsheet,
-  ExternalLink,
-  CreditCard,
-  LogOut,
-} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
 import { SettingsSheet } from "@/components/settings-sheet"
 import { PaymentMethodsSheet } from "@/components/payment-methods-sheet"
-import { exportSubscriptionsToCSV, parseCSVToSubscriptions, exportTransactionsToCSV } from "@/lib/csv"
-import { parseAndNormalizeBackup, downloadBackupJson, ParsedBackup } from "@/lib/backup"
+import {
+  exportSubscriptionsToCSV,
+  parseCSVToSubscriptions,
+  exportTransactionsToCSV,
+} from "@/lib/csv"
+import {
+  parseAndNormalizeBackup,
+  downloadBackupJson,
+  ParsedBackup,
+} from "@/lib/backup"
 import { RestorePreviewDialog } from "@/components/restore-preview-dialog"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { useDocumentTitle } from "@/hooks/use-document-title"
-import { getSymbol } from "@/lib/constants"
 import { toast } from "sonner"
 
 export default function MorePage() {
@@ -41,12 +35,12 @@ export default function MorePage() {
   const { isSignedIn } = useAuth()
   const { user } = useUser()
   const { signOut } = useClerk()
-  const { theme, resolvedTheme } = useTheme()
   const { primaryCurrency } = usePrimaryCurrency()
-  const isDark = resolvedTheme === "dark" || theme === "dark"
 
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [paymentMethodsOpen, setPaymentMethodsOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [restorePreviewOpen, setRestorePreviewOpen] = useState(false)
@@ -63,13 +57,18 @@ export default function MorePage() {
 
   const subscriptions = useQuery(api.subscriptions.list, isSignedIn ? {} : "skip")
   const transactions = useQuery(api.transactions.list, isSignedIn ? {} : "skip")
+  const paymentMethods = useQuery(
+    api.paymentMethods.list,
+    isSignedIn ? {} : "skip"
+  ) as Array<{ _id: string }> | undefined
+  const userSettings = useQuery(api.userSettings.get, isSignedIn ? {} : "skip")
 
   const handleDeleteAll = async () => {
     try {
       await removeAllFinance()
       await removeAll()
       setDeleteConfirm(false)
-      toast.success("All finance data deleted")
+      toast.success("All data deleted")
     } catch {
       toast.error("Failed to delete data")
     }
@@ -87,18 +86,23 @@ export default function MorePage() {
 
   const handleExportCSV = () => {
     if (!subscriptions || subscriptions.length === 0) {
-      toast.error("No subscriptions available to export")
+      toast.error("No bills to export")
       return
     }
     const csvContent = exportSubscriptionsToCSV(subscriptions)
     const date = new Date().toISOString().split("T")[0]
-    downloadFile(csvContent, `minisub-subscriptions-${date}.csv`, "text/csv;charset=utf-8;")
-    toast.success("Exported subscriptions to CSV")
+    downloadFile(
+      csvContent,
+      `minisub-subscriptions-${date}.csv`,
+      "text/csv;charset=utf-8;"
+    )
+    toast.success("Exported bills CSV")
+    setExportOpen(false)
   }
 
   const handleExportJSON = () => {
     if (!subscriptions || subscriptions.length === 0) {
-      toast.error("No subscriptions available to export")
+      toast.error("No bills to export")
       return
     }
     const data = subscriptions.map((s) => ({
@@ -120,15 +124,21 @@ export default function MorePage() {
       totalMembers: s.totalMembers,
     }))
     const date = new Date().toISOString().split("T")[0]
-    downloadFile(JSON.stringify({ subscriptions: data }, null, 2), `minisub-export-${date}.json`, "application/json")
-    toast.success("Exported subscriptions to JSON")
+    downloadFile(
+      JSON.stringify({ subscriptions: data }, null, 2),
+      `minisub-export-${date}.json`,
+      "application/json"
+    )
+    toast.success("Exported bills JSON")
+    setExportOpen(false)
   }
 
   const handleBackup = async () => {
     try {
       const data = await convex.query(api.backup.exportData, {})
       downloadBackupJson(data)
-      toast.success("Full system backup exported")
+      toast.success("Full backup exported")
+      setExportOpen(false)
     } catch {
       toast.error("Failed to export backup")
     }
@@ -136,13 +146,18 @@ export default function MorePage() {
 
   const handleExportTransactionsCSV = () => {
     if (!transactions || transactions.length === 0) {
-      toast.error("No transactions available to export")
+      toast.error("No ledger entries to export")
       return
     }
     const rows = exportTransactionsToCSV(transactions)
     const date = new Date().toISOString().split("T")[0]
-    downloadFile(rows, `minisub-transactions-${date}.csv`, "text/csv;charset=utf-8;")
-    toast.success("Exported transactions to CSV")
+    downloadFile(
+      rows,
+      `minisub-transactions-${date}.csv`,
+      "text/csv;charset=utf-8;"
+    )
+    toast.success("Exported ledger CSV")
+    setExportOpen(false)
   }
 
   const handleJsonFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -154,6 +169,7 @@ export default function MorePage() {
         const text = event.target?.result as string
         const parsed = parseAndNormalizeBackup(text)
         setParsedBackup(parsed)
+        setImportOpen(false)
         setRestorePreviewOpen(true)
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Invalid backup file")
@@ -173,12 +189,15 @@ export default function MorePage() {
         if (parsedRows.length > 0) {
           const parsed = parseAndNormalizeBackup(parsedRows)
           setParsedBackup(parsed)
+          setImportOpen(false)
           setRestorePreviewOpen(true)
         } else {
-          toast.error("No valid subscription rows found in CSV")
+          toast.error("No valid rows found in CSV")
         }
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to parse CSV file")
+        toast.error(
+          err instanceof Error ? err.message : "Failed to parse CSV file"
+        )
       }
     }
     reader.readAsText(file)
@@ -194,7 +213,7 @@ export default function MorePage() {
         exportedAt: parsedBackup.exportedAt,
         data: parsedBackup.data,
       })
-      toast.success("Data successfully restored")
+      toast.success("Data restored")
       setRestorePreviewOpen(false)
       setParsedBackup(null)
     } catch {
@@ -204,8 +223,11 @@ export default function MorePage() {
     }
   }
 
+  const email = user?.primaryEmailAddress?.emailAddress ?? ""
+  const reminderDays = userSettings?.reminderDays ?? 3
+
   return (
-    <div className="max-w-2xl mx-auto space-y-8 pb-8">
+    <div className="flex flex-col gap-8">
       <input
         ref={jsonFileInputRef}
         type="file"
@@ -221,247 +243,225 @@ export default function MorePage() {
         onChange={handleCsvFileSelect}
       />
 
-      {/* User Profile Card */}
-      {user && (
-        <div className="surface p-5">
-          <div className="flex items-center gap-3.5">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-foreground/[0.05] text-base font-medium text-foreground">
-              {(user.fullName || user.primaryEmailAddress?.emailAddress || "U").charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate text-sm font-medium text-foreground">
-                {user.fullName || "MiniSub User"}
-              </h2>
-              <p className="truncate text-xs text-muted-foreground">
-                {user.primaryEmailAddress?.emailAddress}
-              </p>
-            </div>
-            <span className="label hidden sm:block">Signed in</span>
-          </div>
-        </div>
-      )}
+      <h1 className="page-title text-fg">Settings</h1>
 
-      {/* Category: GENERAL & PREFERENCES */}
-      <div className="space-y-2">
-        <h3 className="label px-1">
-          General & preferences
-        </h3>
-        <div className="surface overflow-hidden divide-y divide-border">
-          {/* Preferences */}
-          <button
-            onClick={() => setSettingsOpen(true)}
-            className="flex w-full cursor-pointer items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.05]"
-          >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-foreground/[0.03] text-foreground/75">
-              <SlidersHorizontal className="size-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-foreground">Preferences</div>
-              <div className="text-xs text-muted-foreground">
-                {isDark ? "Dark" : "Light"} mode · {primaryCurrency} ({getSymbol(primaryCurrency)}) · Budget cap & alerts
-              </div>
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-
-          {/* Payment Methods & Card Vault */}
-          <button
-            onClick={() => setPaymentMethodsOpen(true)}
-            className="flex w-full cursor-pointer items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.05]"
-          >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-foreground/[0.03] text-foreground/75">
-              <CreditCard className="size-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-foreground">Payment Methods & Card Vault</div>
-              <div className="text-xs text-muted-foreground">
-                Track credit cards, card expiry alerts & spend breakdown
-              </div>
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-        </div>
-      </div>
-
-      {/* Category: DATA & BACKUP */}
-      <div className="space-y-2">
-        <h3 className="label px-1">
-          Data & backup
-        </h3>
-        <div className="surface overflow-hidden divide-y divide-border">
-          <button
-            onClick={handleExportTransactionsCSV}
-            className="flex w-full cursor-pointer items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.05]"
-          >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-foreground/[0.03] text-foreground/75">
-              <FileSpreadsheet className="size-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-foreground">Export Transactions CSV</div>
-              <div className="text-xs text-muted-foreground">Download expenses & income for Excel / Sheets</div>
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-
-          <button
-            onClick={handleExportCSV}
-            className="flex w-full cursor-pointer items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.05]"
-          >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-foreground/[0.03] text-foreground/75">
-              <FileSpreadsheet className="size-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-foreground">Export Subscriptions CSV</div>
-              <div className="text-xs text-muted-foreground">Download spreadsheet formatted for Excel / Sheets</div>
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-
-          <button
-            onClick={() => csvFileInputRef.current?.click()}
-            className="flex w-full cursor-pointer items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.05]"
-          >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-foreground/[0.03] text-foreground/75">
-              <Upload className="size-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-foreground">Import from CSV</div>
-              <div className="text-xs text-muted-foreground">Upload spreadsheet to restore or migrate subscriptions</div>
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-
-          <button
-            onClick={handleExportJSON}
-            className="flex w-full cursor-pointer items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.05]"
-          >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-foreground/[0.03] text-foreground/75">
-              <Download className="size-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-foreground">Export JSON</div>
-              <div className="text-xs text-muted-foreground">Download raw JSON subscription records</div>
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-
-          <button
-            onClick={handleBackup}
-            className="flex w-full cursor-pointer items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.05]"
-          >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-foreground/[0.03] text-foreground/75">
-              <FileJson className="size-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-foreground">Full Backup</div>
-              <div className="text-xs text-muted-foreground">Export everything: subs, transactions, accounts, budgets</div>
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-
-          <button
-            onClick={() => jsonFileInputRef.current?.click()}
-            className="flex w-full cursor-pointer items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.05]"
-          >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-foreground/[0.03] text-foreground/75">
-              <Upload className="size-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-foreground">Restore JSON Backup</div>
-              <div className="text-xs text-muted-foreground">Import from a previous MiniSub JSON backup</div>
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-        </div>
-      </div>
-
-      {/* Category: ABOUT */}
-      <div className="surface overflow-hidden">
+      <div className="flex flex-col">
         <button
-          onClick={() => setAboutOpen(true)}
-          className="flex w-full cursor-pointer items-center gap-3.5 p-4 text-left transition-colors hover:bg-accent/50 dark:hover:bg-accent/40 active:bg-accent/70"
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          className="zen-row zen-row-click"
         >
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-foreground/[0.03] text-foreground/75">
-            <Info className="size-4" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-foreground">About MiniSub</div>
-            <div className="text-xs text-muted-foreground">Version 0.0.1</div>
-          </div>
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          <span className="text-[14px] text-fg">Preferences</span>
+          <span className="numeral text-[12px] text-fg-muted">
+            {primaryCurrency}, {reminderDays}d before
+          </span>
         </button>
-      </div>
 
-      {/* Category: ACCOUNT & DANGER ZONE */}
-      <div className="surface overflow-hidden divide-y divide-border">
+        <button
+          type="button"
+          onClick={() => setPaymentMethodsOpen(true)}
+          className="zen-row zen-row-click"
+        >
+          <span className="text-[14px] text-fg">Card vault</span>
+          <span className="numeral text-[12px] text-fg-muted">
+            {paymentMethods?.length ?? 0}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setExportOpen(true)}
+          className="zen-row zen-row-click"
+        >
+          <span className="text-[14px] text-fg">Export</span>
+          <span className="text-[12px] text-fg-muted">CSV or JSON</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setImportOpen(true)}
+          className="zen-row zen-row-click"
+        >
+          <span className="text-[14px] text-fg">Import</span>
+          <span className="text-[12px] text-fg-muted">Restore backup</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAboutOpen(true)}
+          className="zen-row zen-row-click"
+        >
+          <span className="text-[14px] text-fg">About</span>
+          <span className="numeral text-[12px] text-fg-muted">0.0.1</span>
+        </button>
+
         {isSignedIn && (
           <button
+            type="button"
             onClick={() => signOut()}
-            className="flex w-full cursor-pointer items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.05]"
+            className="zen-row zen-row-click"
           >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-foreground/[0.03] text-foreground/75">
-              <LogOut className="size-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-foreground">Sign Out</div>
-              <div className="text-xs text-muted-foreground">Log out of this device and session</div>
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            <span className="text-[14px] text-fg">Sign out</span>
+            <span className="truncate text-[12px] text-fg-subtle">{email}</span>
           </button>
         )}
 
-        <button
-          onClick={() => setDeleteConfirm(true)}
-          className="flex w-full cursor-pointer items-center gap-3.5 p-4 text-left transition-colors hover:bg-destructive/10 active:bg-destructive/20 group"
-        >
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-destructive/10 text-destructive">
-            <Trash2 className="size-4" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-destructive">
-              Delete All Data
-            </div>
-            <div className="text-xs text-muted-foreground">
-              Permanently erase all subscriptions and payment logs
-            </div>
-          </div>
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:text-destructive transition-colors" />
-        </button>
+        <div className="zen-row">
+          {deleteConfirm ? (
+            <>
+              <span className="text-[13px] text-err">
+                Erase all data permanently
+              </span>
+              <div className="flex items-center gap-4 text-[12px]">
+                <button
+                  type="button"
+                  onClick={handleDeleteAll}
+                  className="text-err transition-opacity hover:opacity-80"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirm(false)}
+                  className="text-fg-muted transition-colors hover:text-fg"
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setDeleteConfirm(true)}
+              className="text-[12px] text-err transition-opacity hover:opacity-80"
+            >
+              Delete data
+            </button>
+          )}
+        </div>
       </div>
 
-      {deleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl border border-border bg-popover p-6 shadow-[0_40px_90px_-40px_rgba(0,0,0,0.95)]">
-            <div className="mb-4 flex justify-center">
-              <div className="flex size-12 items-center justify-center rounded-2xl bg-destructive/10">
-                <Trash2 className="size-6 text-destructive" />
-              </div>
-            </div>
-            <h3 className="mb-2 text-center text-lg font-medium tracking-tight">
-              Delete everything?
-            </h3>
-            <p className="mb-6 text-center text-sm text-muted-foreground">
-              This removes all subscriptions and payment records. You cannot undo this.
-            </p>
-            <div className="flex gap-3">
-              <Button
-                variant="outline"
-                className="flex-1 cursor-pointer"
-                onClick={() => setDeleteConfirm(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                className="flex-1 cursor-pointer"
-                onClick={handleDeleteAll}
-              >
-                Delete All
-              </Button>
-            </div>
+      {/* Export dialog */}
+      <Dialog open={exportOpen} onOpenChange={setExportOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader className="text-left">
+            <DialogTitle>Export</DialogTitle>
+            <DialogDescription>Choose a file format.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col">
+            <button
+              type="button"
+              onClick={handleExportTransactionsCSV}
+              className="zen-row zen-row-click min-h-[46px] py-2.5"
+            >
+              <span className="text-[13px] text-fg">Ledger CSV</span>
+              <span className="numeral text-[12px] text-fg-subtle">csv</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="zen-row zen-row-click min-h-[46px] py-2.5"
+            >
+              <span className="text-[13px] text-fg">Bills CSV</span>
+              <span className="numeral text-[12px] text-fg-subtle">csv</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportJSON}
+              className="zen-row zen-row-click min-h-[46px] py-2.5"
+            >
+              <span className="text-[13px] text-fg">Bills JSON</span>
+              <span className="numeral text-[12px] text-fg-subtle">json</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleBackup}
+              className="zen-row zen-row-click min-h-[46px] border-b-0 py-2.5"
+            >
+              <span className="text-[13px] text-fg">Full backup JSON</span>
+              <span className="numeral text-[12px] text-fg-subtle">json</span>
+            </button>
           </div>
-        </div>
-      )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setExportOpen(false)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Import dialog */}
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader className="text-left">
+            <DialogTitle>Import</DialogTitle>
+            <DialogDescription>
+              Pick a backup file to preview before restoring.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col">
+            <button
+              type="button"
+              onClick={() => csvFileInputRef.current?.click()}
+              className="zen-row zen-row-click min-h-[46px] py-2.5"
+            >
+              <span className="text-[13px] text-fg">Import CSV bills</span>
+              <span className="numeral text-[12px] text-fg-subtle">csv</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => jsonFileInputRef.current?.click()}
+              className="zen-row zen-row-click min-h-[46px] border-b-0 py-2.5"
+            >
+              <span className="text-[13px] text-fg">Restore JSON backup</span>
+              <span className="numeral text-[12px] text-fg-subtle">json</span>
+            </button>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setImportOpen(false)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* About dialog */}
+      <Dialog open={aboutOpen} onOpenChange={setAboutOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader className="text-left">
+            <DialogTitle>MiniSub</DialogTitle>
+            <DialogDescription>Version 0.0.1</DialogDescription>
+          </DialogHeader>
+          <p className="text-[13px] leading-relaxed text-fg-muted">
+            Personal ledger, recurring bills, category budgets, and shared splits in one calm workspace.
+          </p>
+          <DialogFooter className="flex-row items-center justify-between gap-3 sm:justify-between">
+            <a
+              href="https://github.com/YogaDharma21/minisub"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[12px] text-fg-muted transition-colors hover:text-fg"
+            >
+              GitHub
+            </a>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAboutOpen(false)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <RestorePreviewDialog
         open={restorePreviewOpen}
@@ -472,44 +472,10 @@ export default function MorePage() {
       />
 
       <SettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
-      <PaymentMethodsSheet open={paymentMethodsOpen} onOpenChange={setPaymentMethodsOpen} />
-
-      <Dialog open={aboutOpen} onOpenChange={setAboutOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              <Image
-                src="/app-icon.png"
-                alt="MiniSub"
-                width={36}
-                height={36}
-                className="size-9 rounded-xl object-contain shadow-xs"
-              />
-              <div>
-                <DialogTitle>About MiniSub</DialogTitle>
-                <p className="text-xs text-muted-foreground">Version 0.0.1</p>
-              </div>
-            </div>
-          </DialogHeader>
-          <div className="space-y-4 text-sm text-muted-foreground pt-1">
-            <p>
-              MiniSub is a sleek subscription management and analytics platform designed to keep your recurring expenses organized.
-            </p>
-            <p>
-              Track monthly costs, view upcoming billing dates on a calendar, manage household group split plans with SplitKeep, track credit card vaults, and prevent unexpected charges.
-            </p>
-            <a
-              href="https://github.com/YogaDharma21/minisub"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 text-foreground hover:underline font-medium pt-1"
-            >
-              <ExternalLink className="size-4" />
-              View on GitHub
-            </a>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <PaymentMethodsSheet
+        open={paymentMethodsOpen}
+        onOpenChange={setPaymentMethodsOpen}
+      />
     </div>
   )
 }

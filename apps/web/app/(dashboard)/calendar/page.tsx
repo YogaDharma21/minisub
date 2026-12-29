@@ -5,7 +5,6 @@ import { useAuth } from "@clerk/nextjs"
 import { api } from "@/convex/_generated/api"
 import { CalendarGrid } from "@/components/calendar-grid"
 import { SectionHeader } from "@/components/section-nav"
-import { TransactionCalendar } from "@/components/transaction-calendar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { subscriptionTabs } from "@/lib/navigation"
@@ -14,26 +13,17 @@ export default function CalendarPage() {
   useDocumentTitle("Calendar")
   const { isSignedIn } = useAuth()
   const subscriptions = useQuery(api.subscriptions.list, isSignedIn ? {} : "skip")
-  const transactions = useQuery(
-    api.transactions.list,
-    isSignedIn ? {} : "skip"
-  )
 
   return (
-    <div className="space-y-4">
-      <SectionHeader title="Subscriptions" tabs={subscriptionTabs} />
+    <div className="flex flex-col gap-9">
+      <SectionHeader title="Bills" tabs={subscriptionTabs} />
 
-      {subscriptions && transactions ? (
-        <>
-          <CalendarGrid subscriptions={subscriptions} />
-          <TransactionCalendar transactions={transactions} />
-        </>
+      {subscriptions ? (
+        <CalendarGrid subscriptions={subscriptions} />
       ) : (
-        <div className="space-y-4">
-          <div className="space-y-3">
-            <Skeleton className="h-[350px] rounded-2xl" />
-            <Skeleton className="h-[100px] rounded-2xl" />
-          </div>
+        <div className="flex flex-col gap-6">
+          <Skeleton className="h-[320px] w-full rounded-[8px]" />
+          <Skeleton className="h-14 w-full rounded-[6px]" />
         </div>
       )}
     </div>

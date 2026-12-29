@@ -13,11 +13,13 @@ import {
 } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DynamicIcon } from "@/components/dynamic-icon"
 import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
-import { expenseCategories, financeCategoryMeta, currentMonthKey } from "@/lib/finance"
+import {
+  expenseCategories,
+  financeCategoryMeta,
+  currentMonthKey,
+} from "@/lib/finance"
 import { toast } from "sonner"
-import { cn } from "@/lib/utils"
 
 interface AddBudgetSheetProps {
   open: boolean
@@ -29,7 +31,10 @@ export function AddBudgetSheet({ open, onOpenChange }: AddBudgetSheetProps) {
   const { primaryCurrency } = usePrimaryCurrency()
   const month = currentMonthKey()
 
-  const budgets = useQuery(api.budgets.list, isSignedIn && open ? { month } : "skip")
+  const budgets = useQuery(
+    api.budgets.list,
+    isSignedIn && open ? { month } : "skip"
+  )
   const upsertMutation = useMutation(api.budgets.upsert)
 
   const [category, setCategory] = useState("food")
@@ -37,8 +42,11 @@ export function AddBudgetSheet({ open, onOpenChange }: AddBudgetSheetProps) {
   const [isSaving, setIsSaving] = useState(false)
 
   const usedCategories = new Set((budgets || []).map((b) => b.category))
-  const availableCategories = expenseCategories.filter((c) => !usedCategories.has(c.value))
-  const categoryOptions = availableCategories.length > 0 ? availableCategories : expenseCategories
+  const availableCategories = expenseCategories.filter(
+    (c) => !usedCategories.has(c.value)
+  )
+  const categoryOptions =
+    availableCategories.length > 0 ? availableCategories : expenseCategories
 
   const resetForm = () => {
     setCategory("food")
@@ -48,7 +56,7 @@ export function AddBudgetSheet({ open, onOpenChange }: AddBudgetSheetProps) {
   const handleSave = async () => {
     const parsed = parseFloat(amount)
     if (isNaN(parsed) || parsed <= 0) {
-      toast.error("Please enter a valid budget amount")
+      toast.error("Enter a valid amount")
       return
     }
     setIsSaving(true)
@@ -78,9 +86,13 @@ export function AddBudgetSheet({ open, onOpenChange }: AddBudgetSheetProps) {
         onOpenChange(o)
       }}
     >
-      <SheetContent side="bottom" className="rounded-t-2xl max-h-[90vh] overflow-hidden flex flex-col" showCloseButton={false}>
-        <SheetHeader className="flex-row items-center justify-between border-b border-border p-4">
-          <SheetTitle>Set Budget</SheetTitle>
+      <SheetContent
+        side="bottom"
+        className="flex max-h-[90vh] flex-col overflow-hidden rounded-t-[10px]"
+        showCloseButton={false}
+      >
+        <SheetHeader className="flex-row items-center justify-between border-b border-border-subtle px-5 py-4">
+          <SheetTitle>Set budget</SheetTitle>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -88,51 +100,52 @@ export function AddBudgetSheet({ open, onOpenChange }: AddBudgetSheetProps) {
               resetForm()
               onOpenChange(false)
             }}
+            aria-label="Close"
           >
             <X className="size-4" />
           </Button>
         </SheetHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Category</label>
-            <div className="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-0.5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-fg-muted">Category</span>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="flex h-[38px] w-full rounded-[6px] border-0 bg-bg-well px-3 text-[13px] text-fg"
+            >
               {categoryOptions.map((c) => (
-                <button
-                  key={c.value}
-                  type="button"
-                  onClick={() => setCategory(c.value)}
-                  className={cn(
-                    "flex items-center gap-2 rounded-xl border p-2 text-left transition-all cursor-pointer",
-                    category === c.value
-                      ? "border-foreground bg-muted"
-                      : "border-border hover:border-foreground/40"
-                  )}
-                >
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
-                    <DynamicIcon name={c.icon} className="size-3.5" />
-                  </span>
-                  <span className="text-[11px] font-medium leading-tight">{c.label}</span>
-                </button>
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
               ))}
-            </div>
-          </div>
+            </select>
+          </label>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Monthly Cap ({primaryCurrency})</label>
-            <div className="flex items-center gap-2">
-              <Input
-                type="number"
-                placeholder={`Monthly cap in ${primaryCurrency}`}
-                step="0.01"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-              <Button onClick={handleSave} disabled={isSaving || !amount} className="cursor-pointer shrink-0">
-                {isSaving ? "Saving..." : "Set"}
-              </Button>
-            </div>
-          </div>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-fg-muted">
+              Monthly cap {primaryCurrency}
+            </span>
+            <Input
+              type="number"
+              inputMode="decimal"
+              placeholder="0"
+              step="0.01"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="numeral"
+            />
+          </label>
+        </div>
+
+        <div className="shrink-0 border-t border-border-subtle px-5 py-4">
+          <Button
+            className="w-full"
+            onClick={handleSave}
+            disabled={isSaving || !amount}
+          >
+            {isSaving ? "Saving..." : "Save budget"}
+          </Button>
         </div>
       </SheetContent>
     </Sheet>

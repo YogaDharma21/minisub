@@ -1,4 +1,4 @@
-import { Geist_Mono, Inter } from "next/font/google"
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google"
 import type { Metadata } from "next"
 
 import "./globals.css"
@@ -8,17 +8,22 @@ import { ClerkProvider } from "@clerk/nextjs"
 import ConvexClientProvider from "@/components/ConvexClientProvider"
 import { Toaster } from "@/components/ui/sonner"
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
-
-const fontMono = Geist_Mono({
+const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+})
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-mono",
 })
 
 export const metadata: Metadata = {
   title: {
     default: "MiniSub",
-    template: "%s - MiniSub",
+    template: "%s, MiniSub",
   },
   description: "Track expenses, budgets, accounts, and subscriptions in one place.",
   icons: {
@@ -41,13 +46,12 @@ export default function RootLayout({
       lang="en"
       suppressHydrationWarning
       className={cn(
-        "antialiased",
-        fontMono.variable,
-        "font-sans",
-        inter.variable
+        "dark antialiased font-sans",
+        plexSans.variable,
+        plexMono.variable
       )}
     >
-      <body>
+      <body className="min-h-screen bg-bg text-fg">
         <ClerkProvider>
           <ConvexClientProvider>
             <ThemeProvider>

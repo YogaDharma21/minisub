@@ -68,8 +68,21 @@ export default function PreferencesModal() {
   }
 
   const handleSaveBudgetCap = async () => {
+    const trimmed = budgetCapInput.trim()
+    let val: number | undefined
+    if (trimmed) {
+      const parsed = Number(trimmed)
+      if (Number.isNaN(parsed) || !Number.isFinite(parsed) || parsed <= 0) {
+        showAlert({
+          title: "Invalid cap",
+          message: "Enter a positive number for the monthly cap.",
+          icon: "error",
+        })
+        return
+      }
+      val = parsed
+    }
     setSavingBudget(true)
-    const val = budgetCapInput.trim() ? parseFloat(budgetCapInput.trim()) : undefined
     try {
       await updateSettings({ monthlyBudgetCap: val })
       showToast(

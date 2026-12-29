@@ -13,6 +13,16 @@ import { Radii } from "@/constants/theme"
 import { getCancellationGuide } from "@/constants/default-templates"
 import { useThemeColor } from "@/hooks/use-theme-color"
 
+function safeHttpUrl(raw?: string | null): string | null {
+  if (!raw) return null
+  try {
+    const u = new URL(raw)
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null
+  } catch {
+    return null
+  }
+}
+
 interface CancellationGuideModalProps {
   visible: boolean
   onClose: () => void
@@ -40,6 +50,7 @@ function CancellationGuideContent({
   const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(
     `how to cancel ${subscriptionName} subscription`
   )}`
+  const safeTargetUrl = safeHttpUrl(guide.cancelUrl || searchUrl)
 
   return (
     <View
@@ -133,14 +144,20 @@ function CancellationGuideContent({
         <Text numberOfLines={1} style={{ fontSize: 12, color: colors.mutedText }}>
           {guide.cancelUrl || searchUrl}
         </Text>
-        <TouchableOpacity
-          onPress={() => Linking.openURL(guide.cancelUrl || searchUrl)}
-          style={{ alignSelf: "flex-start" }}
-        >
-          <Text style={{ fontSize: 12, color: colors.signal }}>
-            {guide.cancelUrl ? "Open link" : "Search steps"}
+        {safeTargetUrl ? (
+          <TouchableOpacity
+            onPress={() => Linking.openURL(safeTargetUrl)}
+            style={{ alignSelf: "flex-start" }}
+          >
+            <Text style={{ fontSize: 12, color: colors.signal }}>
+              {guide.cancelUrl ? "Open link" : "Search steps"}
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <Text style={{ fontSize: 12, color: colors.subtleText }}>
+            Invalid link
           </Text>
-        </TouchableOpacity>
+        )}
       </View>
 
       <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>

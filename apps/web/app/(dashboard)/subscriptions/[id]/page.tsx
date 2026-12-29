@@ -1,6 +1,6 @@
 "use client"
 
-import { use, useState } from "react"
+import { use, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useQuery, useMutation } from "convex/react"
@@ -32,6 +32,16 @@ import {
   RecordReimbursementDialog,
   ReimbursementMember,
 } from "@/components/record-reimbursement-dialog"
+
+function safeHttpUrl(raw?: string | null): string | null {
+  if (!raw) return null
+  try {
+    const u = new URL(raw)
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null
+  } catch {
+    return null
+  }
+}
 
 export default function SubscriptionDetailPage({
   params,
@@ -143,7 +153,7 @@ export default function SubscriptionDetailPage({
         cycle: editCycle,
         category: editCategory,
         accountId: editAccountId ? (editAccountId as Id<"accounts">) : null,
-        paymentMethodId: editPaymentMethodId || undefined,
+        paymentMethodId: editPaymentMethodId || "",
         cancelUrl: editCancelUrl,
       })
       toast.success("Bill updated")
@@ -256,8 +266,13 @@ export default function SubscriptionDetailPage({
     }
   }
 
+  useEffect(() => {
+    if (sub === null) {
+      router.replace("/subscriptions")
+    }
+  }, [sub, router])
+
   if (sub === null) {
-    router.replace("/subscriptions")
     return null
   }
 
@@ -270,9 +285,13 @@ export default function SubscriptionDetailPage({
   const cycleLabel = sub.cycle
     ? sub.cycle.charAt(0).toUpperCase() + sub.cycle.slice(1)
     : "Monthly"
+  const nextBillingDate = new Date(sub.nextBilling)
   const nextDateLabel = sub.isActive
-    ? format(new Date(sub.nextBilling), "yyyy-MM-dd")
+    ? Number.isNaN(nextBillingDate.getTime())
+      ? sub.nextBilling || "Unknown"
+      : format(nextBillingDate, "yyyy-MM-dd")
     : "Canceled"
+  const safeCancelUrl = safeHttpUrl(sub.cancelUrl)
 
   return (
     <div className="flex flex-col gap-9">
@@ -475,14 +494,20 @@ export default function SubscriptionDetailPage({
         <div className="zen-row min-h-[46px] py-2.5 gap-4">
           <span className="shrink-0 text-fg-muted">Cancel URL</span>
           {sub.cancelUrl ? (
-            <a
-              href={sub.cancelUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="numeral truncate text-[12px] text-fg-muted transition-colors hover:text-fg"
-            >
-              {sub.cancelUrl}
-            </a>
+            safeCancelUrl ? (
+              <a
+                href={safeCancelUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="numeral truncate text-[12px] text-fg-muted transition-colors hover:text-fg"
+              >
+                {sub.cancelUrl}
+              </a>
+            ) : (
+              <span className="numeral truncate text-[12px] text-fg-subtle">
+                {sub.cancelUrl}
+              </span>
+            )
           ) : (
             <span className="text-[12px] text-fg-subtle">Not set</span>
           )}

@@ -28,6 +28,16 @@ import { usePrimaryCurrency } from "@/hooks/use-primary-currency"
 import { SubscriptionDetailSkeleton } from "@/components/subscription-detail-skeleton"
 import { RecordPaymentDialog } from "@/components/record-payment-dialog"
 
+function safeHttpUrl(raw?: string | null): string | null {
+  if (!raw) return null
+  try {
+    const u = new URL(raw)
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null
+  } catch {
+    return null
+  }
+}
+
 interface SubscriptionDetailViewProps {
   subscriptionId: string
   onBack: () => void
@@ -216,7 +226,7 @@ export function SubscriptionDetailView({
         isShared: editIsShared,
         totalPlanPrice: editTotalPlanPrice ? parseFloat(editTotalPlanPrice) : undefined,
         totalMembers: editTotalMembers ? parseInt(editTotalMembers) : undefined,
-        paymentMethodId: editPaymentMethodId || undefined,
+        paymentMethodId: editPaymentMethodId || "",
         splitMembers: editIsShared && editSplitMembers.length > 0 ? editSplitMembers : undefined,
       })
       toast.success("Bill updated")
@@ -332,7 +342,7 @@ export function SubscriptionDetailView({
     try {
       await updateMutation({
         id: subscriptionId as Id<"subscriptions">,
-        cancelUrl: tempCancelUrl.trim() || undefined,
+        cancelUrl: tempCancelUrl.trim(),
       })
       toast.success("Cancel link saved")
       setCancelUrlModalOpen(false)
@@ -344,10 +354,15 @@ export function SubscriptionDetailView({
   }
 
   const openUrl = (url: string) => {
+    const safe = safeHttpUrl(url)
+    if (!safe) {
+      toast.error("Invalid URL scheme")
+      return
+    }
     if (window.electronAPI?.openExternal) {
-      window.electronAPI.openExternal(url)
+      window.electronAPI.openExternal(safe)
     } else {
-      window.open(url, "_blank", "noopener,noreferrer")
+      window.open(safe, "_blank", "noopener,noreferrer")
     }
   }
 

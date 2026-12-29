@@ -15,6 +15,16 @@ import { getCancellationGuide } from "@/lib/default-templates"
 import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 
+function safeHttpUrl(raw?: string | null): string | null {
+  if (!raw) return null
+  try {
+    const u = new URL(raw)
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null
+  } catch {
+    return null
+  }
+}
+
 interface CancellationGuideDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -55,11 +65,12 @@ export function CancellationGuideDialog({
     [guide.steps, checkedSteps]
   )
 
-  const targetUrl =
+  const rawTargetUrl =
     guide.cancelUrl ||
     `https://www.google.com/search?q=${encodeURIComponent(
       `how to cancel ${subscriptionName} subscription`
     )}`
+  const targetUrl = safeHttpUrl(rawTargetUrl)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -105,14 +116,20 @@ export function CancellationGuideDialog({
           })}
         </div>
 
-        <a
-          href={targetUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="numeral block truncate rounded-[6px] bg-bg-well px-3 py-2.5 text-[12px] text-fg-muted transition-colors hover:text-fg"
-        >
-          {guide.cancelUrl || `Search how to cancel ${subscriptionName}`}
-        </a>
+        {targetUrl ? (
+          <a
+            href={targetUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="numeral block truncate rounded-[6px] bg-bg-well px-3 py-2.5 text-[12px] text-fg-muted transition-colors hover:text-fg"
+          >
+            {guide.cancelUrl || `Search how to cancel ${subscriptionName}`}
+          </a>
+        ) : (
+          <span className="numeral block truncate rounded-[6px] bg-bg-well px-3 py-2.5 text-[12px] text-fg-subtle">
+            {guide.cancelUrl || `Search how to cancel ${subscriptionName}`}
+          </span>
+        )}
 
         <DialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between">
           {completedCount > 0 ? (

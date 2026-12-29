@@ -35,6 +35,16 @@ import {
 import { setSplitMemberPaid } from "@/lib/reimbursement"
 import { CancellationGuideModal } from "@/components/cancellation-guide-modal"
 
+function safeHttpUrl(raw?: string | null): string | null {
+  if (!raw) return null
+  try {
+    const u = new URL(raw)
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null
+  } catch {
+    return null
+  }
+}
+
 export default function SubscriptionDetailPage() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
@@ -156,7 +166,7 @@ export default function SubscriptionDetailPage() {
         isShared: editIsShared,
         totalPlanPrice: editTotalPlanPrice ? parseFloat(editTotalPlanPrice) : undefined,
         totalMembers: editTotalMembers ? parseInt(editTotalMembers) : undefined,
-        paymentMethodId: editPaymentMethodId || undefined,
+        paymentMethodId: editPaymentMethodId || "",
         accountId: editAccountId ? (editAccountId as Id<"accounts">) : null,
         splitMembers: editIsShared && editSplitMembers.length > 0 ? editSplitMembers : undefined,
       })
@@ -279,7 +289,7 @@ export default function SubscriptionDetailPage() {
     try {
       await updateMutation({
         id: id as Id<"subscriptions">,
-        cancelUrl: tempCancelUrl.trim() || undefined,
+        cancelUrl: tempCancelUrl.trim(),
       })
       showToast("Cancel link saved", "success")
       setCancelUrlModalOpen(false)
@@ -366,6 +376,7 @@ export default function SubscriptionDetailPage() {
       ? `Trial ends ${format(new Date(sub.trialEndDate), "MMM d, yyyy")}`
       : `Next ${format(new Date(sub.nextBilling), "MMM d, yyyy")}`
 
+  const safeCancelUrl = safeHttpUrl(sub.cancelUrl)
   const kvRowStyle = {
     minHeight: 48,
     paddingVertical: 10,
@@ -636,11 +647,20 @@ export default function SubscriptionDetailPage() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 1 }}>
               {sub.cancelUrl ? (
                 <TouchableOpacity
-                  onPress={() => Linking.openURL(sub.cancelUrl!)}
-                  style={{ flexShrink: 1 }}
+                  disabled={!safeCancelUrl}
+                  onPress={() => {
+                    if (safeCancelUrl) Linking.openURL(safeCancelUrl)
+                  }}
+                  style={{ flexShrink: 1, opacity: safeCancelUrl ? 1 : 0.5 }}
                 >
-                  <Text numberOfLines={1} style={{ fontSize: 12, color: colors.signal }}>
-                    Open link
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 12,
+                      color: safeCancelUrl ? colors.signal : colors.mutedText,
+                    }}
+                  >
+                    {safeCancelUrl ? "Open link" : "Invalid link"}
                   </Text>
                 </TouchableOpacity>
               ) : null}

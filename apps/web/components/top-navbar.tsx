@@ -16,7 +16,7 @@ export function TopNavbar({ onSearchClick, onAddClick }: TopNavbarProps) {
   const pathname = usePathname()
 
   return (
-    <header className="sticky top-0 z-40 h-[52px] bg-bg/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 h-[52px] bg-bg">
       <div className="mx-auto flex h-full w-full max-w-[960px] items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-8 min-w-0">
           <Link
